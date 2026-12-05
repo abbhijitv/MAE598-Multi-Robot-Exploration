@@ -160,6 +160,8 @@ def run_robotarium(config, scale=0.09, projection=0.03, poses=None, control_at_p
     # unused native sensor noise is seeded locally and the caller RNG state is restored
     random_state = np.random.get_state()
     np.random.seed(config.seed)
+    # CVXOPT solver options are set here; Robotarium calls the quadratic-program solver.
+    # https://cvxopt.org/userguide/coneprog.html
     import cvxopt.solvers
     options = dict(cvxopt.solvers.options)
     cvxopt.solvers.options.update(feastol=1e-8, reltol=1e-7, abstol=1e-8, maxiters=100)
@@ -168,6 +170,10 @@ def run_robotarium(config, scale=0.09, projection=0.03, poses=None, control_at_p
         robotarium = Robotarium(number_of_robots=config.robot_c, initial_conditions=poses,
                                 show_figure=False, sim_in_real_time=False, skip_initialization=True)
         si_to_uni, uni_to_si = mapping(projection_distance=projection)
+        # barrier background: Ames, Xu, Grizzle and Tabuada (2017), Control Barrier Function Based Quadratic
+        # Programs for Safety Critical Systems; https://doi.org/10.1109/TAC.2016.2638961
+        # Wang, Ames and Egerstedt (2017), Safety Barrier Certificates for Collisions-Free Multirobot Systems
+        # https://doi.org/10.1109/TRO.2017.2659727
         barrier = barrier_factory(safety_radius=0.25, barrier_gain=100.0,
                                   magnitude_limit=0.08, boundary_points=limits)
         known = np.zeros((config.robot_c,) + environment.free.shape, dtype=bool)

@@ -325,6 +325,26 @@ Local nearest-target selection can oscillate, stagnate or revisit teammates' exp
 
 The global synchronous collision safeguard may stop unrelated robots or deadlock, and instantaneous safety stops are exceptions to the acceleration cap. The complete simulator therefore combines local decisions with centralized geometric safety enforcement. Theoretical guarantees cover the restricted continuous baseline and the specific one- and two-robot local equilibria, not the full discovery controller. A small seed sample and idealized maps do not provide a hardware performance guarantee.
 
+## External Software and Function Attribution
+
+The implementation uses the following external software. The runtime packages are listed in `requirements.txt`; the optional Robotarium packages are listed in `requirements-robotarium.txt`.
+
+| Software | Use in this project | Dependency relationship |
+| --- | --- | --- |
+| [Robotarium Python Simulator](https://github.com/robotarium/robotarium_python_simulator) | `Robotarium` simulation engine, `create_si_to_uni_mapping` transformations and `create_si_barrier_certificate_with_boundary` utilities. | Optional, directly imported for Robotarium validation; the pinned version and commit are documented above. |
+| [NumPy](https://numpy.org/) | Arrays, random initialization, vector calculations, norms and linear algebra, including `numpy.linalg.eigvalsh`. | Direct runtime dependency. |
+| [SciPy](https://scipy.org/) | `integrate.solve_ivp` with DOP853, `integrate.quad` and `integrate.cumulative_trapezoid` for continuous theoretical validation and energy calculations. | Direct runtime dependency. |
+| [Matplotlib](https://matplotlib.org/) | Scientific figures, `FuncAnimation`, `PillowWriter` and `FFMpegWriter` simulation animations. | Direct runtime dependency. |
+| [Pandas](https://pandas.pydata.org/) | Data frames, CSV input/output, experimental data processing and grouped statistical summaries. | Direct runtime dependency. |
+| [Pillow](https://python-pillow.org/) | GIF export through Matplotlib's `PillowWriter`. | Declared runtime dependency, used indirectly through Matplotlib rather than imported by project code. |
+| [FFmpeg and FFprobe](https://ffmpeg.org/) | H.264 MP4 encoding through `FFMpegWriter`; stream inspection and full video decoding through subprocess calls. | External command-line tools, installed separately from the Python packages. |
+| [CVXOPT](https://cvxopt.org/) | Quadratic-program optimization inside Robotarium's barrier utilities; this project directly configures `cvxopt.solvers.options`. | Optional, explicitly declared dependency; solver calls are made by Robotarium. |
+| [Python Standard Library](https://docs.python.org/3/library/) | Argument parsing, configuration data classes, rational arithmetic (`fractions.Fraction`), integer square roots, file handling, JSON, hashing, subprocesses and `unittest` utilities. | Included with Python; no separate package installation. |
+
+The project-specific controllers, simulation logic, coverage metrics, collision checks and theoretical verification routines were developed for this project with the AI assistance disclosed in the accompanying course report. Source comments distinguish external function calls and mathematical background from the project's regularized forces, private-map discovery rule and equilibrium calculations; they do not imply that code was copied from the research papers.
+
+External libraries and tools retain their respective licenses and authorship. Mathematical approaches are attributed in the existing References section and accompanying report, with additional numerical-method and stability sources identified beside the relevant routines. The project-specific safety checks and local certificates do not extend the external libraries' guarantees to the complete discovery simulator.
+
 ## References
 
 1. A. Howard, M. J. Matarić and G. S. Sukhatme, “Mobile Sensor Network Deployment using Potential Fields: A Distributed, Scalable Solution to the Area Coverage Problem,” *Distributed Autonomous Robotic Systems 5*, 2002, pp. 299–308.

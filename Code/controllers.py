@@ -3,6 +3,9 @@ import numpy as np
 
 
 # function to calculate repulsion from nearby points
+# potential-field background: Howard, Matarić and Sukhatme (2002); Schwager, Rus and Slotine (2011)
+# full citations: README.md, references [1] and [3]; regularized forces are project-specific adaptations.
+# these papers provide mathematical background, not copied source code.
 def repulsion(position, points, gain, radius, epsilon):
     offsets = position - points
     distances = np.linalg.norm(offsets, axis=1)
@@ -31,6 +34,8 @@ def baseline_forces(positions, environment, config):
 
 
 # function to select the nearest unexplored free cell
+# discovery motivation: Liu and Lyons (2015), README.md reference [2].
+# the private-map nearest-cell rule is a project-specific adaptation, not the paper's full controller.
 def discovery_target(position, x, y, known_free, explored, config):
     distances = np.hypot(x - position[0], y - position[1])
     eligible = known_free & ~explored & (distances <= config.discovery_r)

@@ -186,6 +186,8 @@ def figures(root):
 
 # function to replay saved inputs through the native Robotarium figure
 # source: official rps.robotarium.Robotarium and Matplotlib FFMpegWriter
+# https://github.com/robotarium/robotarium_python_simulator
+# writer API: https://matplotlib.org/stable/api/animation_api.html
 def videos(root, output):
     Robotarium, mapping, barrier = robotarium_api()
     if output.exists() and any(output.iterdir()):

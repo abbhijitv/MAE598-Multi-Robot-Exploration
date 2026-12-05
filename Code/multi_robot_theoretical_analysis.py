@@ -21,6 +21,9 @@ from theoretical_analysis import potential_energy, potential_hessian
 
 
 # rational intervals for the equilibrium certificate
+# enclosure background: S. M. Rump (2010), Verification methods: Rigorous results using floating-point arithmetic
+# https://doi.org/10.1017/S096249291000005X
+# this exact rational implementation is project-specific; it does not import Rump's code.
 class Interval:
     # function to store exact rational endpoints
     def __init__(self, lower, upper=None):
@@ -145,6 +148,9 @@ def collective_hessian(positions, environment, config):
 
 
 # function to certify the two robot equilibrium and its neighborhood
+# Lyapunov and LaSalle background: Russ Tedrake, Underactuated Robotics, Lyapunov Analysis
+# https://underactuated.csail.mit.edu/lyapunov.html
+# the interacting equilibrium certificate and calculations are project-specific; see the saved derivation.
 def equilibrium_case():
     config = Config(width=3.0, height=2.0, robot_c=2, obstacles=[],
                     duration=20.0, dt=0.01, obstacle_gain=0.35)
@@ -178,6 +184,8 @@ def equilibrium_case():
     minimum_pair = Interval(gap.lower) - sqrt_two * radius
     bound += 2 * sqrt_two * 30 * config.robot_gain / minimum_pair.square().square()
     lipschitz = math.ceil(bound.upper)
+    # eigenvalue perturbation bounds: N. J. Higham (2021), Eigenvalue Inequalities for Hermitian Matrices
+    # https://nhigham.com/2021/03/09/eigenvalue-inequalities-for-hermitian-matrices/
     alpha = Fraction(math.floor((min(v.lower for v in eigenvalues)
                                 - lipschitz * radius.upper) * 1000), 1000)
     beta = Fraction(math.ceil((max(v.upper for v in eigenvalues)
@@ -188,6 +196,8 @@ def equilibrium_case():
     body_wall_clearance = min(bracket.lower, Fraction(1)) - radius.upper - Fraction('0.2')
     body_pair_clearance = minimum_pair.lower - Fraction('0.4')
     pair_cutoff_margin = (Interval(config.robot_interact_r) - gap - sqrt_two * radius).lower
+    # strong-convexity background: Boyd and Vandenberghe (2004), Convex Optimization
+    # https://stanford.edu/~boyd/cvxbook/
     sublevel = alpha * radius.lower ** 2 / 4
     boundary = alpha * radius.lower ** 2 / 2
 
@@ -240,6 +250,8 @@ def equilibrium_case():
 
 
 # function to integrate the continuous interacting robot dynamics
+# numerical routines: SciPy solve_ivp (DOP853) and cumulative_trapezoid; quad is reused via potential_energy.
+# https://docs.scipy.org/doc/scipy/reference/integrate.html
 def fixed_field_trajectory(config, environment, positions, velocities):
     times = np.linspace(0, config.duration, int(round(config.duration / config.dt)) + 1)
 
