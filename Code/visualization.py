@@ -163,6 +163,8 @@ def save_results(result, config, output, animation=True):
                         y_edges=environment.y_edges)
 
     # animation of the robot movement and explored cells
+    # external animation APIs: Matplotlib FuncAnimation and PillowWriter (Pillow GIF export)
+    # https://matplotlib.org/stable/api/animation_api.html
     if animation:
         fig, ax = plt.subplots(figsize=(6, 6))
         image = coverage_image(ax, result['explored'][0], environment, config)

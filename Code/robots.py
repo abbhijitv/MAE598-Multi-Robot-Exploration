@@ -41,6 +41,9 @@ def initial_positions(environment, config):
 def advance(positions, velocities, forces, environment, config, dt):
     acceleration = limit_vectors((forces - config.damping * velocities) / config.mass,
                                  config.max_acc)
+    # velocity-first Euler: S. Brorson, Numerically Solving Ordinary Differential Equations, section 7.2
+    # https://math.libretexts.org/Bookshelves/Differential_Equations/Numerically_Solving_Ordinary_Differential_Equations_(Brorson)/07:_Symplectic_integrators/7.02:_Symplectic_Euler
+    # caps and collision handling are project-specific; the full update is not claimed to be symplectic.
     new_velocities = limit_vectors(velocities + acceleration * dt, config.max_speed)
     moves = new_velocities * dt
 

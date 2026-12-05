@@ -77,6 +77,8 @@ def historical_runs(root):
 
 
 # function to render the historical states with robot trails
+# external writer: Matplotlib FFMpegWriter uses FFmpeg for MP4 encoding.
+# https://matplotlib.org/stable/api/animation_api.html
 def render_video(config, result, destination):
     times = result['time']
     positions = result['positions']
@@ -124,6 +126,7 @@ def render_video(config, result, destination):
 
 
 # function to check the encoded video format and playback
+# external command-line tools: https://ffmpeg.org/ffprobe.html and https://ffmpeg.org/ffmpeg.html
 def check_video(path):
     subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', str(path), '-f', 'null', '-'], check=True)
     info = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries',

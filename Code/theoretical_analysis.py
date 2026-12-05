@@ -15,6 +15,8 @@ from environment import Environment
 
 
 # function to calculate the potential for the repulsive force
+# energy-based potential-field background: Howard et al. (2002), README.md reference [1].
+# the regularized integral and equilibrium calculations are project-specific.
 def radial_potential(distance, gain, radius, epsilon):
     if distance >= radius:
         return 0.0
@@ -54,6 +56,9 @@ def potential_hessian(position, points, gain, epsilon):
 
 
 # square environment and equilibrium used in the analysis
+# Lyapunov and LaSalle background: Russ Tedrake, Underactuated Robotics, Lyapunov Analysis
+# https://underactuated.csail.mit.edu/lyapunov.html
+# the local bounds use these techniques; the proof is in the cited project research notes.
 def equilibrium_case():
     config = Config(width=3.0, height=3.0, robot_c=1, obstacles=[],
                     duration=20.0, dt=0.01, obstacle_gain=0.35)
@@ -83,6 +88,8 @@ def equilibrium_case():
 
 
 # function to integrate the fixed field robot dynamics
+# numerical routines: SciPy solve_ivp (DOP853), quad and cumulative_trapezoid
+# https://docs.scipy.org/doc/scipy/reference/integrate.html
 def fixed_field_trajectory(config, environment, position, velocity):
     times = np.linspace(0, config.duration, int(round(config.duration / config.dt)) + 1)
 
