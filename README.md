@@ -177,7 +177,7 @@ The script loads the saved historical parameters and initial states, verifies bo
 
 An additional validation runs both exploration controllers through the [official Robotarium Python simulator](https://github.com/robotarium/robotarium_python_simulator), version 2.1.0 at commit `2b1b6136a242c164e53081b794ebf10d904cbaae`. These are local unicycle simulations, not experiments on physical Robotarium robots. The original simulator and historical results remain unchanged.
 
-Robotarium provides an independent motion engine, an official velocity mapping and barrier certificates. This work supplies code, paired experiments, plots and videos for Section IV of the MAE 598 report. The guidelines allow up to six additional points for an approved simulator. The Canvas list includes “5a. 2D Robotarium simulator in MATLAB and Python,” as confirmed by the student. The points awarded remain the professor's decision; no hardware-validation claim is made.
+Robotarium provides an independent motion engine, an official velocity mapping, and barrier certificates. This implementation extends the original Python simulation to unicycle robot dynamics and evaluates controller performance under additional kinematic and safety constraints. The repository includes source code, paired experiments, plots, and simulation videos.
 
 ### Installation and reproduction
 
