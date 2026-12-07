@@ -1,76 +1,310 @@
-# MAE 598: Multi-Robot Exploration
+# Distributed Multi-Robot Exploration Using Coverage and Discovery-Based Control
 
-## Project Overview
+**Abbhijit Venkatachalam · Arizona State University**<br>
+**MAE 598: Multi-Robot Systems · Fall 2026 · Individual project**
 
-This project compares repulsion-only deployment with local discovery-driven exploration in a two-dimensional multi-robot simulation. Robots use damped second-order dynamics, finite-range potential-field forces and idealized local sensing. The comparison measures cumulative free-space coverage, travel distance, threshold times and collision clearances under matched initial conditions.
+## Project overview
 
-The controllers are inspired by the literature listed below; they adapt selected ideas rather than reproduce a complete published algorithm.
+A team of mobile robots explores a bounded, obstacle-filled workspace, motivated by inspection of an unfamiliar warehouse within known floor-plan bounds. Repulsive potential fields spread the robots but can leave them at rest while substantial free space remains unexplored. This project adds attraction toward the nearest eligible unexplored location in each robot's private map and evaluates the resulting coverage and travel trade-off.
 
-![Discovery robot trajectories in the historical five-robot environment](Results/discovery/trajectories.png)
+The contribution is a selected model adaptation, implementation, comparison and mathematical analysis. It includes a capped second-order Python simulator, matched baseline/discovery experiments, general continuous-baseline energy and local-stability proofs, a certified interacting equilibrium and an additional Robotarium unicycle validation. It does not reproduce a complete published algorithm or introduce potential fields or unexplored-space attraction as new concepts.
 
-*Five robots explore around circular obstacles using local discovery attraction. Colored paths show the historical run that reached 99.3158% coverage in 60 seconds.*
+In the saved five-robot Python comparison, baseline and discovery reach **24.1322% and 99.3158% coverage** at 60 s. The five-seed mean improvement is **70.42 percentage points**, accompanied by about **15.16 times** the mean total travel. In the five-robot open Robotarium case, coverage reaches **23.5781% and 99.2031%** at 99 s. The theoretical guarantees concern the specified continuous baseline; the discovery results are empirical.
 
-## Key Features
+<img src="Results/discovery/trajectories.png" width="560" alt="Historical five-robot discovery trajectories around three circular obstacles">
 
-- Baseline robot-to-robot and robot-to-obstacle repulsion.
-- Discovery attraction toward the nearest locally known-free, privately unexplored cell.
-- Private maps without communication or global coverage feedback.
-- Seeded initialization, capped motion and swept-disk collision enforcement.
-- Paired experiments across robot counts, obstacle layouts and initialization seeds.
-- Continuous fixed-field energy analysis and a certified local equilibrium example.
+*Historical discovery trajectories: private-map attraction sustains exploration after repulsion-only deployment would stop. These paths use the saved historical configuration, not the current default obstacle layout.*
 
-## Mathematical Model
+**Navigation:** [Features](#key-features) · [Model](#mathematical-model) · [Assumptions](#model-assumptions-and-parameters) · [Theory](#theoretical-analysis) · [Methods](#experimental-methodology) · [Results](#experimental-results) · [Figures](#figures-and-visual-demonstrations) · [Videos](#simulation-videos) · [Files](#repository-structure) · [Install](#installation-and-environment-setup) · [Reproduce](#running-and-reproducing-the-project) · [Tests](#testing-and-verification) · [Documentation](#technical-documentation) · [Limitations](#limitations-and-future-work) · [References and disclosure](#research-references-attribution-and-ai-disclosure).
 
-For robot positions $x_i$ and velocities $v_i$, the nominal dynamics are
+## Key features
 
-$$
-\dot x_i=v_i,\qquad m\dot v_i=F_i-bv_i.
-$$
+- Distributed nominal potential-field decisions using finite-range robot and obstacle repulsion.
+- Damped second-order virtual dynamics, seeded valid initialization and speed/acceleration norm limits.
+- Private exploration maps without map exchange or team-coverage feedback.
+- Nearest eligible known-free/private-unexplored targets and normalized discovery attraction.
+- Distinct exploration sensing and occupancy-lookahead ranges, with explicit ideal-sensing assumptions.
+- Centralized swept-disk simulation safeguards and independent geometric collision checks.
+- Matched experiments across team sizes, layouts and initialization seeds.
+- General energy/invariance analysis, an earlier one-robot example and a rationally certified interacting two-robot equilibrium.
+- Optional official Robotarium simulation, projected-point mapping and centralized barrier filtering.
+- Saved configurations, numerical histories, tests, scientific figures and five simulation videos.
 
-Each repulsive component sums
+## Mathematical model
 
-$$
-k\frac{x_i-p}{\lVert x_i-p\rVert^3+\epsilon}
-$$
-
-over neighboring robots or sampled obstacle/wall points $p$ within its interaction radius. Robot self-interaction is excluded. Circle perimeters and workspace walls are sampled at intervals of at most 0.5 unit.
-
-The simulator uses velocity-first semi-implicit Euler: it caps acceleration, updates and caps velocity, then advances position. Swept-disk checks shorten all simultaneous displacements by a common factor before contact and reset all velocities when a safety intervention occurs. These global simulation safeguards are separate from the local control law.
-
-Coverage is the percentage of free grid-cell centers sensed by at least one robot, accumulated over time. Occupancy and exploration sensing are ideal disks without occlusion.
-
-## Baseline and Discovery Controllers
-
-The baseline uses $F_i=F_{\mathrm{rr},i}+F_{\mathrm{obs},i}$. Discovery adds
+For position $x_i\in\mathbb R^2$, velocity $v_i$, virtual mass $m$ and damping $b$:
 
 ```math
-F_{\mathrm{disc},i} = k_d \frac{q_i^{*} - x_i}{\max\left(\lVert q_i^{*} - x_i\rVert,\epsilon\right)}
+\dot x_i=v_i,\qquad m\dot v_i=F_i-bv_i.
 ```
 
-The selected cell $q_i^{*}$ is the nearest eligible center within the discovery radius: known free in that robot's private map and not yet privately explored. Ties use grid row/column order. Targets are selected again at each step; an empty candidate set gives zero attraction. This is the singleton, distance-normalized choice of the project's weighted discovery-force family, with constant scaling. Setting discovery gain to zero reproduces baseline motion.
+The project regularizes the literature-inspired repulsive force from a neighboring robot or sampled boundary point $p$:
 
-Each robot knows its pose, workspace bounds and grid coordinates. Occupancy is classified within 5 units, while exploration counts only within 2.5 units. This longer occupancy lookahead is an explicit added sensing assumption. Maps persist locally and are never exchanged; robots may revisit areas already explored by teammates.
+```math
+f_k(x_i,p)=k\frac{x_i-p}{\lVert x_i-p\rVert^3+\epsilon},\qquad d_{ij}=\lVert x_i-x_j\rVert.
+```
 
-| Setting | Current `Config()` default |
+Self-interaction is excluded. With fixed obstacle/wall sample set $\mathcal P$,
+
+```math
+F_{\mathrm{rr},i}=\sum_{j\ne i,\ d_{ij}\le R_r}f_{k_r}(x_i,x_j),\qquad F_{\mathrm{obs},i}=\sum_{p\in\mathcal P,\ \lVert x_i-p\rVert\le R_o}f_{k_o}(x_i,p).
+```
+
+Circle perimeters and walls are sampled at intervals of at most 0.5 unit. These are unweighted point sums; sampling density affects force strength. The baseline uses $F_{\mathrm{base},i}=F_{\mathrm{rr},i}+F_{\mathrm{obs},i}$.
+
+For discovery, let $\mathcal A_i(t)$ contain cell centers privately known to be free, not privately explored and within discovery radius $R_d$. When this set is nonempty,
+
+```math
+q_i^*=\operatorname*{arg\,min}_{q\in\mathcal A_i(t)}\lVert q-x_i\rVert,\qquad F_{\mathrm{target},i}=k_d\frac{q_i^*-x_i}{\max\left(\lVert q_i^*-x_i\rVert,\epsilon\right)}.
+```
+
+The discovery controller uses $F_{\mathrm{disc},i}=F_{\mathrm{base},i}+F_{\mathrm{target},i}$. An empty candidate set gives zero attraction. Exact ties use grid row/column order; targets are selected again each step. This is the singleton, inverse-distance-weighted specialization of the project's initial weighted-sum family with constant scaling. It is not Liu and Lyons' full exploration force. Setting $k_d=0$ reproduces baseline motion.
+
+<img src="Results/workspace_model.png" width="420" alt="20 by 20 workspace with seed-598 robot positions, circular obstacles, inter-robot distance d14 and sensing ranges">
+
+*The approved workspace diagram uses current default circles and seed 598. The double-headed indicator connects the centers of robots 1 and 4, with $d_{14}=\lVert x_1-x_4\rVert$. Exploration radius is 2.5, robot interaction radius is 4, obstacle interaction radius is 2 and discovery/occupancy radius is 5 units; the three circular ranges shown are centered on robot 1.*
+
+Let $G_f$ be the free grid-cell centers and $E(t)$ the union explored at recorded states. The main metrics are
+
+```math
+C(t)=100\frac{|E(t)|}{|G_f|},\qquad \Delta C=C_D(T)-C_B(T),\qquad t_\alpha=\min\{t_k:C(t_k)\ge\alpha\},\qquad D=\sum_{i=1}^N\sum_{k=1}^K\lVert x_i(t_k)-x_i(t_{k-1})\rVert.
+```
+
+Coverage is cumulative and includes sensing at time zero. Thresholds are 50%, 75% and 90%, sampled without interpolation; unreached thresholds are explicitly marked. Between-controller $\Delta C$ is in percentage points and differs from the CSV's within-run gain $C(T)-C(0)$. Safety measurements distinguish collisions, boundary violations and safety interventions. See [complete model development and source distinctions](docs/Mathematical_Model_Development.md).
+
+## Model assumptions and parameters
+
+Robots are disks in a bounded 2D workspace with static circular obstacles. They know their own poses and common bounds/grid coordinates. Occupancy is classified within 5 units, while only free cell centers within 2.5 units count as explored. This longer occupancy lookahead is an added modeling assumption; sensing is noise-free and has no occlusion. Private maps persist without communication, so teammates can re-explore the same area.
+
+| Parameter | Current `Config()` default | Saved historical Python report configuration |
+| --- | --- | --- |
+| Workspace / grid side | 20 × 20 / 0.25 unit | Same |
+| Robots / body radius | 5 / 0.2 unit | Same primary case; counts 3/5/8 tested |
+| Exploration / occupancy radius | 2.5 / 5 units | Same |
+| Robot / obstacle interaction radius | 4 / 2 units | Same |
+| Robot / obstacle gain | 2 / **0.50** | 2 / **0.35** |
+| Discovery gain | 1.2 | Same |
+| Mass / damping | 1 / 1.5 | Same |
+| Speed / acceleration cap | 1.5 / 3 | Same |
+| Regularizer / maximum boundary sample spacing | $10^{-6}$ / 0.5 unit | Same |
+| Duration / timestep | 60 / 0.05 s | Same |
+| Seed | **600** | **598**, except other seed trials |
+| Circles `(x,y,r)` | (9,7,1.5), (11,13,1.5), (15,5,1.5) | (9,7,1.5), (11,13,2), (15,6,1.3) |
+
+`main.py` independently defaults to seed 598. Explicit seed 600 matches `Config()`; seed selection alone does not restore historical gains and obstacles. The [saved experiment configuration](Results/experiments/experiment_config.json) and per-run JSONs preserve the settings that actually produced the report results.
+
+The small bodies, local ranges, finite timestep and positive damping provide a manageable indoor-exploration abstraction. Gains are selected simulation parameters, not optimal or physically calibrated values. A nominal maximum step is 0.075 unit, but continuous swept checks are still used. The Euler simulator caps acceleration, updates/caps velocity and advances position; a common first-contact fraction can shorten all moves and reset all velocities. Those global safety stops are exceptions to the ordinary acceleration-change cap. Ideal sensing and localization limit any hardware interpretation.
+
+## Theoretical analysis
+
+For the conservative continuous baseline, define the exact compatible radial potential
+
+```math
+\phi_{k,R}(r)=\begin{cases}k\displaystyle\int_r^R\frac{s}{s^3+\epsilon}\,ds,&0\le r<R,\\0,&r\ge R.\end{cases}
+```
+
+Count each unordered robot pair once:
+
+```math
+U(X)=\sum_{i<j}\phi_{k_r,R_r}(\lVert x_i-x_j\rVert)+\sum_i\sum_{p\in\mathcal P}\phi_{k_o,R_o}(\lVert x_i-p\rVert),\qquad E=U+\frac m2\lVert V\rVert^2.
+```
+
+On a smooth collision-free region with fixed active interaction sets, the unchanged baseline force is $-\nabla U$. The energy identity is
+
+```math
+\dot E=-b\lVert V\rVert^2=-b\sum_i\lVert v_i\rVert^2\le0.
+```
+
+**Property 1:** on a nonempty compact positively invariant subset of that smooth domain, LaSalle gives approach to the equilibrium set. This result is general in $N$, but its invariant-domain assumptions must be established for the trajectory in question.
+
+**Property 2:** if $\nabla U(X^*)=0$ and the Hessian is positive definite at the equilibrium, a sufficiently small smooth collision-free ball has bounds $\alpha I\preceq\nabla^2U\preceq\beta I$. Relative energy $W=U-U(X^*)+m\lVert V\rVert^2/2$ gives a compact invariant sublevel for $0<c<\alpha\rho^2/2$. Strong convexity isolates the equilibrium, and LaSalle establishes local asymptotic stability. The [complete general proofs](docs/General_Theoretical_Analysis.md) include the Taylor estimates, first-exit argument and zero-dissipation invariant set.
+
+The [earlier one-robot verification](docs/Single_Robot_Equilibrium_Verification.md) uses a 3 × 3 square, gain 0.35 and equilibrium (1.5,1.5). Its Hessian is approximately $0.8005295I$; bounds $0.36I\preceq H\preceq1.47I$ on radius 0.01 support an invariant sublevel of $1.2\times10^{-5}$. [The certificate](Results/theoretical_validation/equilibrium_certificate.json) and [saved summary](Results/theoretical_validation/summary.json) preserve that separate result. Its local research-note provenance field remains historical; the new public document supplies the exposition.
+
+The final interacting example uses two robots in a **3 × 2 workspace**, gain 0.35 and equilibrium near $(a^*,1)$, $(3-a^*,1)$. Rational bisection brackets $a^*$ between approximately 0.7701250686740875 and 0.7701250686759949; exact fractional endpoints and opposite endpoint force signs are in the certificate.
+
+| Interacting certificate quantity | Value |
 | --- | --- |
-| Workspace / grid | 20 × 20 / 0.25 unit |
-| Robots / body radius | 5 / 0.2 unit |
-| Exploration / occupancy radius | 2.5 / 5 units |
-| Robot / obstacle interaction radius | 4 / 2 units |
-| Robot / obstacle gain | 2 / 0.50 |
-| Mass / damping | 1 / 1.5 |
-| Speed / acceleration cap | 1.5 / 3 |
-| Epsilon | 0.000001 |
-| Duration / timestep | 60 s / 0.05 s |
-| Seed | 600 |
-| Circular obstacles `(x,y,r)` | (9,7,1.5), (11,13,1.5), (15,5,1.5) |
-| Discovery gain | 1.2 |
+| Equilibrium representatives | (0.770125068675,1), (2.229874931325,1) |
+| Positive collective eigenvalues, approximately | 0.850314, 1.792552, 2.136265, 4.364453 |
+| Hessian Lipschitz bound | 276 |
+| Collective position-ball radius | 0.001 |
+| Hessian bounds on that ball | $0.574I\preceq H\preceq4.641I$ |
+| Invariant energy sublevel / position-boundary lower bound | $1.435\times10^{-7}$ / $2.87\times10^{-7}$ |
+| Initial energy upper bound | $6.87227\times10^{-8}<c$ |
 
-`main.py` independently defaults to seed 598. The commands below explicitly use 600 to match `Config()`. The experiment matrix uses seed 598 for count/layout cases and five specified seeds for initialization trials. The theoretical equilibrium example explicitly uses obstacle gain 0.35.
+The construction includes robot-pair coupling and verifies collision clearances and fixed interactions throughout the ball. The [canonical two-robot derivation](Results/theoretical_validation_multi_robot/mathematical_derivation.md), [equilibrium certificate](Results/theoretical_validation_multi_robot/equilibrium_certificate.json), [parameters](Results/theoretical_validation_multi_robot/parameters.json), [history](Results/theoretical_validation_multi_robot/fixed_field_history.csv) and [checks](Results/theoretical_validation_multi_robot/summary.json) provide the full calculations and supporting evidence. No competing two-robot proof document is introduced.
 
-## Installation and Requirements
+DOP853 perturbation trajectories support the analysis; they are not mathematical proofs or interval-enclosed ODE solutions. The general theorem is not a global convergence, complete-coverage or discovery stability guarantee. Hard cutoffs, target switching, changing maps, caps, Euler stepping and safety resets prevent automatic transfer to the full simulators.
 
-The original simulator supports Python 3.9. Use Python 3.11 for the optional Robotarium validation as well. Run these commands from the repository root:
+## Experimental methodology
+
+| Validation setting | Actual matrix | Horizon and dynamics |
+| --- | --- | --- |
+| Original Python comparison | 18 runs / 9 unique pairs; counts 3/5/8; original/open/cluttered layouts; five seeds | 60 s, 0.05 s; capped second-order semi-implicit Euler with swept safeguards |
+| Robotarium comparison | 16 runs / 8 unique pairs; counts 3/5/8; open/obstacle layouts; five seeds | 99 s, 0.033 s; unicycle motion, projected-point mapping and safety filtering |
+| Theoretical validation | Earlier one-robot and final interacting two-robot perturbations, separate from the 34 comparative runs | 20 s; uncapped continuous baseline integrated with DOP853 |
+
+Original category tables contain 11 pair entries, or 22 rows, because overlapping configurations refer to the same canonical runs. Robotarium also counts the primary open case once despite overlap between size and seed studies. Neither design is a full factorial study.
+
+Each controller pair receives identical physical parameters and initial states. Original five-seed trials use the historical original layout; Robotarium five-seed trials use the open layout. Sample standard deviations use $n-1$. Detailed methods are in [simulation methodology](docs/Simulation_Methodology.md) and [Robotarium validation](docs/Robotarium_Validation.md).
+
+Robotarium 2.1.0 is pinned at `2b1b6136a242c164e53081b794ebf10d904cbaae`. It maps the 20 × 20 workspace to 1.8 × 1.8 m at 0.09 m/unit, enlarges body radius to 0.095 m and uses wider seeded starts. Planar references are capped at 0.08 m/s, mapped through a point 0.03 m ahead of the axle and constrained by native wheel limits. The official QP handles projected pair/boundary safety; the additional common swept guard handles body/wall/circle contact. These accommodations preclude exact geometric or dynamic similarity to the original simulator. They are local simulations, not hardware experiments.
+
+## Experimental results
+
+All original results below use the saved historical configuration. Statistics and differences are calculated before rounding.
+
+| Primary five-robot Python metric | Baseline | Discovery |
+| --- | ---: | ---: |
+| Initial coverage (%) | 13.5681 | 13.5681 |
+| Final coverage at 60 s (%) | 24.1322 | 99.3158 |
+| Total team travel (units) | 10.6240 | 173.7809 |
+| First 50% / 75% / 90% crossing (s) | Not reached | 15.80 / 30.50 / 41.00 |
+
+The final coverage difference is **75.1836 percentage points**. Baseline stops gaining coverage as finite-range repulsive forces vanish or balance and damping removes motion. Discovery continues exploring through its history-dependent objective. This observation does not certify the original five-robot endpoint as an isolated stable equilibrium.
+
+| Robots, historical original layout / seed 598 | Baseline coverage (%) | Discovery coverage (%) |
+| --- | ---: | ---: |
+| 3 | 15.8712 | 78.0708 |
+| 5 | 24.1322 | 99.3158 |
+| 8 | 38.0674 | 98.9820 |
+
+| Layout, five robots / seed 598 | Baseline coverage (%) | Discovery coverage (%) |
+| --- | ---: | ---: |
+| Original | 24.1322 | 99.3158 |
+| Open | 22.6250 | 96.3281 |
+| Cluttered | 24.7034 | 84.7348 |
+
+| Five-seed original-layout statistic | Baseline | Discovery |
+| --- | ---: | ---: |
+| Mean final coverage (%) | 23.5247 | 93.9486 |
+| Sample SD (percentage points) | 0.4783 | 6.5519 |
+| Mean team travel (units) | 11.4953 | 174.2896 |
+
+The mean paired improvement is **70.42 percentage points** and the mean travel ratio is **15.16**. The seeds are 598, 42, 123, 2026 and 7. Discovery reaches only 82.7103% for seed 7, and five robots slightly outperform eight in the tested original case. Greater coverage therefore does not establish monotonic scaling or universal superiority. No direct energy-consumption or energy-efficiency metric was measured.
+
+All nine unique original pairs favor discovery final coverage, with zero recorded collision intervals and zero safety interventions in the 18 runs. [Paired results](Results/experiments/all_results.csv), [five-seed statistics](Results/experiments/summary_statistics.csv) and [paired comparisons](Results/experiments/paired_comparisons.csv) retain the evidence, including unfavorable cases.
+
+| Robotarium open layout / seed 598 | Baseline coverage (%) | Discovery coverage (%) |
+| --- | ---: | ---: |
+| 3 robots | 14.4375 | 73.5625 |
+| 5 robots | 23.5781 | 99.2031 |
+| 8 robots | 37.8594 | 99.8281 |
+
+Across five five-robot open seeds, mean coverage is **23.8969 ± 0.2861%** versus **98.9500 ± 0.5167%** (mean ± sample SD). Obstacle-case coverage is **25.1335% versus 98.0140%**. In the primary open pair, travel is **0.1858 m versus 19.4663 m**; minimum swept center separation is approximately **0.2793 m versus 0.2759 m**. Discovery improves coverage in all eight measured pairs.
+
+The [Robotarium aggregate](Results/robotarium/experiments/all_results.csv) records zero collision intervals/boundary violations, but **32,084 barrier-intervention steps** across all 16 runs and **579 swept-guard steps** in obstacle discovery. These changes to nominal inputs are not collisions or necessarily dangerous events. Zero collisions reflect the combined controller and safety implementation, not a guarantee of nominal repulsion. Small QP residuals can cause baseline drift, and circle contact can stall the team.
+
+| Separate continuous validation | Earlier one robot | Final interacting two robots |
+| --- | ---: | ---: |
+| Initial collective position error (units) | 0.0036055513 | $1.71464282\times10^{-4}$ |
+| Final error at 20 s (units) | $1.82394849\times10^{-9}$ | $7.65361637\times10^{-11}$ |
+| Initial relative mechanical energy | $5.82844603\times10^{-6}$ | $3.86319723\times10^{-8}$ |
+| Maximum numerical energy-balance residual | $1.60668890\times10^{-10}$ | $1.21043750\times10^{-12}$ |
+
+Both trajectories remain within their certified neighborhoods at saved samples and recover toward equilibrium. Final energies are at cancellation-roundoff scale; error need not decrease monotonically. The analytical invariant sets, rather than sampling alone, supply the continuous-model guarantee.
+
+## Figures and visual demonstrations
+
+<img src="Results/experiments/comparisons/01_coverage_vs_time.png" width="640" alt="Historical baseline versus discovery coverage over time">
+
+*Matched historical five-robot coverage: discovery continues gaining coverage after baseline deployment levels off. Both curves include time-zero sensing.*
+
+<img src="Results/theoretical_validation_multi_robot/perturbation_recovery.png" width="420" alt="Approved three-panel interacting two-robot perturbation recovery figure">
+
+*The certified two-robot geometry and nonsymmetric local recovery paths. Local axes explicitly display $10^{-4}$ units; the data are not enlarged or altered. This approved recovery PNG is 600 DPI.*
+
+Additional figures, with their intended interpretation:
+
+| Evidence | Figure links |
+| --- | --- |
+| Team size and environment effects; finite tested cases, not general scaling laws | [Robot counts](Results/experiments/comparisons/02_robot_counts.png), [layouts](Results/experiments/comparisons/03_environments.png) |
+| Initialization variability and sample summaries | [Individual seeds](Results/experiments/comparisons/04_random_seeds.png), [mean coverage](Results/experiments/comparisons/05_mean_coverage.png) |
+| Censored threshold times and the coverage/travel trade-off | [Thresholds](Results/experiments/comparisons/06_threshold_times.png), [approved horizontal travel chart](Results/experiments/comparisons/07_travel_distance.png) |
+| Original baseline/discovery geometry and cumulative sensing | [Baseline environment](Results/baseline/environment.png), [discovery environment](Results/discovery/environment.png), [baseline coverage map](Results/baseline/coverage_map.png), [discovery coverage map](Results/discovery/coverage_map.png) |
+| Original individual histories and paths | [Baseline coverage](Results/baseline/coverage_vs_time.png), [discovery coverage](Results/discovery/coverage_vs_time.png), [baseline trajectories](Results/baseline/trajectories.png), [discovery trajectories](Results/discovery/trajectories.png) |
+| Interacting continuous-model dissipation, speed and recovery error | [Energy](Results/theoretical_validation_multi_robot/energy_vs_time.png), [speed](Results/theoretical_validation_multi_robot/speed_vs_time.png), [error](Results/theoretical_validation_multi_robot/distance_to_equilibrium.png) |
+| Earlier single-robot example | [Energy](Results/theoretical_validation/energy_vs_time.png), [speed](Results/theoretical_validation/speed_vs_time.png), [error](Results/theoretical_validation/distance_to_equilibrium.png), [recovery](Results/theoretical_validation/perturbation_recovery.png) |
+| [Robotarium figures](Results/robotarium/figures/): independent unicycle-engine comparison and obstacle behavior | [Robotarium coverage](Results/robotarium/figures/coverage_vs_time.png), [primary comparison](Results/robotarium/figures/baseline_vs_discovery.png), [trajectories](Results/robotarium/figures/discovery_trajectories.png), [counts](Results/robotarium/figures/robot_counts.png), [obstacles](Results/robotarium/figures/obstacle_comparison.png), [safety](Results/robotarium/figures/safety_vs_time.png) |
+
+The three approved report revisions—workspace, travel and interacting recovery—are 600-DPI PNGs. Historical plotting modules still generate earlier layouts. Their numerical calculations are unchanged; exact regeneration of the approved presentation needs the separate temporary renderer, whose publication is a pending recommendation. Other theory figures retain their original 300-DPI exports.
+
+## Simulation videos
+
+| Video | Demonstration | Specifications | Size (bytes) |
+| --- | --- | --- | ---: |
+| [Original baseline](Videos/baseline.mp4) | Historical repulsion-only deployment and coverage plateau | 960×960; 20 fps; 1,201 frames; 60.05 s | 743356 |
+| [Original discovery](Videos/discovery.mp4) | Historical private-map exploration around obstacles | 960×960; 20 fps; 1,201 frames; 60.05 s | 1208346 |
+| [Robotarium baseline](Videos/robotarium/baseline.mp4) | Open-layout unicycle deployment with safety filtering | 960×640; 10 fps; 301 frames; 30.10 s | 168187 |
+| [Robotarium discovery](Videos/robotarium/discovery.mp4) | Open-layout unicycle exploration with safety filtering | 960×640; 10 fps; 301 frames; 30.10 s | 435444 |
+| [Interacting perturbation recovery](Videos/theoretical_validation_multi_robot/fixed_field.mp4) | Two robots recover toward the certified equilibrium; workspace and local views | 960×960; 20 fps; 401 frames; 20.05 s | 325336 |
+
+All are H.264/yuv420p MP4s. Stream metadata and full FFmpeg decoding were checked during this documentation update; this is not a claim that every browser player was tested. The original pair uses the saved seed-598, gain-0.35 historical configuration, original circles and identical starts. It shows the full 60 s at approximately real time, including both endpoints, with thin semi-transparent trails, robot markers, obstacles, explored regions and timestamps. Initial coverage is about 13.57% because sensing occurs at time zero.
+
+Robotarium videos replay all 99 simulated seconds at approximately 3.3× playback through the native engine; the theory video represents 20 s including endpoints. They do not claim physical hardware execution. Encoded bytes can vary between FFmpeg/font environments even when numerical histories and specifications match.
+
+## Repository structure
+
+The public repository and the documentation additions are organized as follows. Internal research notes, source-paper PDFs, development archives, environment backups and caches remain local.
+
+```text
+MAE598-Multi-Robot-Exploration/
+├── README.md
+├── .gitignore
+├── requirements.txt
+├── requirements-robotarium.txt
+├── Code/
+│   ├── config.py                 # configuration and validation
+│   ├── controllers.py            # baseline and private-map discovery forces
+│   ├── environment.py            # grid, samples, sensing and contact geometry
+│   ├── robots.py                 # initialization and capped motion
+│   ├── simulation.py             # original simulation loop and private maps
+│   ├── main.py                   # original simulator CLI
+│   ├── experiments.py            # paired experiments and historical verification
+│   ├── comparison.py             # saved-data comparisons
+│   ├── visualization.py          # exports and GIF animation
+│   ├── validation.py             # independent geometric/coverage checks
+│   ├── theoretical_analysis.py   # earlier one-robot continuous verification
+│   ├── multi_robot_theoretical_analysis.py
+│   ├── render_videos.py           # historical replay and separate MP4 rendering
+│   ├── workspace_model.py         # original workspace figure factory
+│   ├── robotarium_validation.py
+│   ├── robotarium_analysis.py
+│   ├── test_baseline.py
+│   ├── test_discovery.py
+│   ├── test_experiments.py
+│   ├── test_theory.py
+│   ├── test_multi_robot_theory.py
+│   └── test_robotarium.py
+├── docs/                          # six technical documents listed below
+├── Results/
+│   ├── workspace_model.png
+│   ├── baseline/
+│   ├── discovery/
+│   ├── experiments/               # canonical numerical records and comparisons
+│   ├── theoretical_validation/    # earlier single-robot evidence
+│   ├── theoretical_validation_multi_robot/
+│   │   ├── mathematical_derivation.md
+│   │   ├── equilibrium_certificate.json
+│   │   ├── fixed_field_history.csv
+│   │   └── ...                    # parameters, checks, figures and historical hashes
+│   └── robotarium/                # public aggregate and selected figures
+└── Videos/
+    ├── baseline.mp4
+    ├── discovery.mp4
+    ├── robotarium/
+    │   ├── baseline.mp4
+    │   └── discovery.mp4
+    └── theoretical_validation_multi_robot/
+        └── fixed_field.mp4
+```
+
+Certificates are mathematical/numerical evidence, not configuration defaults. Public Robotarium artifacts are intentionally compact: complete raw historical states, commands, maps and auxiliary records are in a local backup, not an implicitly available clone dependency. The final report was supplied separately; no unavailable report or LaTeX source is linked as a repository file.
+
+## Installation and environment setup
+
+Use **Python 3.11**; the tested environment is 3.11.7. The original simulator was previously used with Python 3.9, while the optional Robotarium work was validated in Python 3.11. Run commands from the repository root:
 
 ```sh
 python3.11 -m venv .venv
@@ -78,11 +312,44 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-Pinned runtime dependencies are NumPy 2.0.2, SciPy 1.13.1, Matplotlib 3.9.4, Pandas 2.3.3 and Pillow 11.3.0. SciPy is used for the separate theoretical analysis. To use pytest, install it separately with `python -m pip install pytest`; it is not listed in the runtime requirements. The standard-library unittest runner is also supported.
+On Windows, activate with `.venv\Scripts\activate` instead. Runtime pins are NumPy 2.0.2, SciPy 1.13.1, Matplotlib 3.9.4, Pandas 2.3.3 and Pillow 11.3.0. Pillow supports GIF export without FFmpeg. SciPy is used by the separate continuous theoretical validation.
 
-Pillow exports GIFs without FFmpeg. FFmpeg is needed only to regenerate MP4 videos. If cache access is restricted, prefix Python commands with `MPLCONFIGDIR=/tmp/mae_matplotlib XDG_CACHE_HOME=/tmp/mae_cache`.
+Optional Robotarium installation:
 
-## Running Simulations
+```sh
+python -m pip install --only-binary=cvxopt -r requirements-robotarium.txt
+```
+
+This pins CVXOPT 1.3.2 and the official Robotarium revision identified above. Git is needed for the upstream package. A compatible CVXOPT wheel was used on the tested Apple Silicon/Python 3.11 system; that does not guarantee a wheel for every OS/Python combination. No SuiteSparse compilation was needed in that tested setup.
+
+For MP4 rendering/verification, install FFmpeg with FFprobe and a `libx264` encoder on `PATH`:
+
+```sh
+ffmpeg -version
+ffprobe -version
+ffmpeg -hide_banner -encoders
+```
+
+These are system tools rather than Python dependencies. Restricted cache environments can use `MPLCONFIGDIR=/tmp/mae_matplotlib XDG_CACHE_HOME=/tmp/mae_cache` on Unix-like systems.
+
+The tested Anaconda installation has an incompatible `readline` extension that can crash pip or pytest. The process-local workaround disables that optional interactive import without changing simulation code or replacing system libraries:
+
+```sh
+python - <<'PY'
+import runpy, sys
+sys.modules['readline'] = None
+sys.argv = ['pip', 'install', '--only-binary=cvxopt', '-r', 'requirements-robotarium.txt']
+runpy.run_module('pip', run_name='__main__')
+PY
+```
+
+Unittest is built into Python. To use the optional pytest runner, install it separately with `python -m pip install pytest`; it is not a runtime requirement.
+
+## Running and reproducing the project
+
+Choose a new or empty destination for every generated run. The commands below avoid protected historical destinations. Their options and paths were checked against the current source; long simulations and rendering were not rerun during this documentation-only update.
+
+**Original simulator, current defaults:**
 
 ```sh
 python Code/main.py --controller baseline --seed 600 --output Results/baseline_repeat
@@ -90,11 +357,9 @@ python Code/main.py --controller discovery --seed 600 --output Results/discovery
 python Code/main.py --controller discovery --seed 600 --duration 5 --output Results/discovery_check --no-animation
 ```
 
-Choose a new or empty subfolder of `Results/` for each run. Existing nonempty destinations are protected. Omitting `--output` selects `Results/baseline` or `Results/discovery`, which contain historical results. Available options include `--duration`, `--dt`, `--seed`, `--robots`, `--discovery-gain`, `--discovery-radius` and `--no-animation`. Other parameters are in `Code/config.py`.
+Available options include `--duration`, `--dt`, `--seed`, `--robots`, `--discovery-gain`, `--discovery-radius` and `--no-animation`. Omitting `--output` chooses historical baseline/discovery folders and is unsuitable for a fresh run. New runs export configurations, trajectories, coverage histories/maps, summaries and PNGs, plus controller GIFs unless disabled. Discovery adds targets, private maps, safety records and validation JSON.
 
-Each run exports environment, trajectory, coverage-map and coverage-time PNGs; coverage and robot-state CSVs; parameters and summary JSONs; and a compressed final coverage grid. Animation is `baseline.gif` or `discovery.gif` unless disabled. Discovery additionally exports target histories, private maps, safety events and independent validation checks.
-
-## Experiments and Comparisons
+**Comparative experiments and plots, current defaults:**
 
 ```sh
 python Code/experiments.py --short --output Results/experiments_check
@@ -102,254 +367,114 @@ python Code/experiments.py --output Results/experiments_repeat
 python Code/comparison.py Results/experiments_repeat
 ```
 
-The smoke pair lasts 5 seconds. The complete suite uses 60 seconds and compares counts 3/5/8, layouts original/open/cluttered, and seeds 598/42/123/2026/7. It records 11 pairs using 18 unique simulations; repeated configurations refer to canonical runs. The cluttered layout adds five circles to the original layout. Both modes receive identical physical parameters and initial states within each pair.
+The smoke pair is 5 s. The full suite writes results/statistics tables, canonical per-run outputs and seven comparison figures. Fresh suites use gain 0.50 and the current circles; they do not reproduce historical report statistics automatically. Comparison plotting can overwrite figures inside its selected suite, so use the fresh folder above.
 
-Fresh suites use the current configuration's obstacle gain 0.50 and original obstacle layout. The saved historical suite uses gain 0.35 and original circles (9,7,1.5), (11,13,2), (15,6,1.3), with seed 598 except in the other seed trials. Its [configuration](Results/experiments/experiment_config.json) and per-run parameter records preserve those settings. Fresh-suite commands do not reproduce the historical statistics by default.
+**Historical report configurations:**
 
-The runner writes `all_results.csv`, `summary_statistics.csv`, per-run metrics and an experiment manifest, and generates seven figures in `comparisons/`. The comparison command regenerates those figures and can overwrite them; use the new suite folder shown above. Threshold times are first recorded samples at or above 50%, 75% and 90%, without interpolation. Unreached thresholds remain blank with explicit status; NR markers are not measured times. Coverage gains are percentage points, and travel is total team path length in abstract units.
+```sh
+python Code/experiments.py --verify --output Results/experiments --verification-output /tmp/mae598_historical_replay_new.json
+python Code/render_videos.py --output Videos/historical_repeat
+```
 
-## Theoretical Analysis
+The first command restores historical parameters and checks the complete suite against its saved evidence, writing only a separate verification report. The second restores the primary pair, verifies saved trajectories/coverage and renders separate checked MP4s. It refuses existing video destinations without explicit `--overwrite` and refuses outputs under `Results/`; the overwrite flag is not needed for reproduction. An [in-memory primary-pair replay](docs/Simulation_Methodology.md#5-stored-evidence-and-safe-reproduction) is available without video export. There is no historical-configuration switch for a fresh experiment suite; current defaults must not be relabeled as the saved configuration.
 
-For the continuous conservative baseline, a compatible radial potential is
-
-$$
-\phi(r)=k\int_r^R\frac{s}{s^3+\epsilon}\,ds\quad(r<R),\qquad\phi(r)=0\quad(r\ge R).
-$$
-
-Counting robot pairs once, let $U$ be the summed potential and $E=U+\frac{m}{2}\sum_i\lVert v_i\rVert^2$. On a smooth region with a fixed active interaction set,
-
-$$
-\dot E=-b\sum_i\lVert v_i\rVert^2.
-$$
-
-Energy dissipation and conditional convergence to the equilibrium set require the conservative continuous model, fixed active sets and the stated regularity and compact invariant-set assumptions. Hard interaction cutoffs, target switching, changing maps, clipping and safety resets prevent automatic transfer to the full simulator.
-
-A separate one-robot 3 × 3 square-wall example uses obstacle gain 0.35 and equilibrium (1.5,1.5). Its positive-definite Hessian and invariant sublevel bounds establish local asymptotic stability within a certified neighborhood. This is a specific local result, not a global convergence, complete-coverage or stability guarantee for the full discovery controller.
+**Separate continuous theoretical validation:**
 
 ```sh
 python Code/theoretical_analysis.py --output Results/theoretical_validation_repeat
-```
-
-This validation uses DOP853 integration without clipping or safety resets. It exports `fixed_field_history.csv`, parameters, an equilibrium certificate, a summary and four plots. The saved perturbation error decreases from approximately 0.00361 to 1.82e-9 units over 20 seconds within the certified 0.01-unit neighborhood. Numerical plots support the analysis; they are not mathematical proofs. The exported certificate contains a local research-note provenance path that is not part of the public repository.
-
-A separate interacting example uses two robots in a 3 × 2 workspace with the same continuous baseline force law, robot gain 2.0 and obstacle gain 0.35. Reflection symmetry and exact rational interval bounds establish an equilibrium near (0.770125068675,1) and (2.229874931325,1). All four collective Hessian eigenvalues are positive (approximately 0.8503, 1.7926, 2.1363 and 4.3645), including robot-pair coupling. A Hessian Lipschitz bound of 276 gives `0.574 I <= Hess U <= 4.641 I` within a collective 0.001-unit position ball. The collision-free ball has fixed interaction sets; the energy sublevel `W <= 1.435e-7` is positively invariant. The energy identity and LaSalle argument establish local asymptotic stability for this interacting example. Two robots allow a rigorous scalar equilibrium bracket; no three-robot or general-team stability claim follows.
-
-```sh
 python Code/multi_robot_theoretical_analysis.py --output Results/theoretical_validation_multi_robot_repeat --video-output Videos/theoretical_validation_multi_robot_repeat
 ```
 
-This separate DOP853 experiment applies nonsymmetric position and velocity perturbations without caps or safety resets. Over 20 seconds, collective position error falls from 1.7146e-4 to 7.6536e-11 units; the maximum energy-balance residual is 1.211e-12. Final relative energy is at floating-point roundoff scale. The [derivation](Results/theoretical_validation_multi_robot/mathematical_derivation.md), [certificate](Results/theoretical_validation_multi_robot/equilibrium_certificate.json), [checks](Results/theoretical_validation_multi_robot/summary.json), [energy](Results/theoretical_validation_multi_robot/energy_vs_time.png), [speed](Results/theoretical_validation_multi_robot/speed_vs_time.png), [error](Results/theoretical_validation_multi_robot/distance_to_equilibrium.png) and [trajectories](Results/theoretical_validation_multi_robot/perturbation_recovery.png) preserve the proof and numerical evidence separately. The [video](Videos/theoretical_validation_multi_robot/fixed_field.mp4) uses 960×960, 20 fps and 401 frames (20.05 seconds including both endpoints), with a workspace view and labeled local displacement panels. Reproduction needs the existing runtime dependencies plus FFmpeg/FFprobe with `libx264`; nonempty output folders are refused. Earlier results and videos are preserved.
+The single-robot command exports its history, parameters, certificate, checks and four figures. The interacting command adds its 20-second recovery video and stream/decode validation. Both preserve the original evidence when fresh destinations are used. The workspace figure entry point writes its published filename; do not run it to regenerate the approved revision without a separate approved rendering workflow.
 
-## Results and Visualizations
-
-All numerical findings here refer to the saved historical configurations, not current defaults.
-
-| Historical result | Baseline | Discovery |
-| --- | --- | --- |
-| Five-robot, seed-598 final coverage at 60 s | 24.1322% | 99.3158% |
-| Five-seed mean final coverage ± sample SD | 23.52% ± 0.48 | 93.95% ± 6.55 |
-| Five-seed mean total travel | 11.50 | 174.29 |
-
-The original discovery run traveled 173.7809 units. All nine unique historical paired cases favored discovery final coverage, with no recorded collisions or safety interventions. Discovery still reached only 78.07% with three robots, 84.73% in clutter and 82.71% for seed 7. The count/layout comparisons use one seed and do not establish general scaling or superiority on arbitrary maps.
-
-- Coverage: [baseline](Results/baseline/coverage_vs_time.png), [discovery](Results/discovery/coverage_vs_time.png).
-- Trajectories: [baseline](Results/baseline/trajectories.png), [discovery](Results/discovery/trajectories.png).
-- Environment: [baseline](Results/baseline/environment.png), [discovery](Results/discovery/environment.png).
-- Coverage maps: [baseline](Results/baseline/coverage_map.png), [discovery](Results/discovery/coverage_map.png).
-- Comparisons: [coverage over time](Results/experiments/comparisons/01_coverage_vs_time.png), [robot counts](Results/experiments/comparisons/02_robot_counts.png), [environments](Results/experiments/comparisons/03_environments.png), [seeds](Results/experiments/comparisons/04_random_seeds.png), [mean coverage](Results/experiments/comparisons/05_mean_coverage.png), [threshold times](Results/experiments/comparisons/06_threshold_times.png), [travel](Results/experiments/comparisons/07_travel_distance.png).
-- Data: [paired results](Results/experiments/all_results.csv), [summary statistics](Results/experiments/summary_statistics.csv).
-- Theory: [energy](Results/theoretical_validation/energy_vs_time.png), [speed](Results/theoretical_validation/speed_vs_time.png), [equilibrium error](Results/theoretical_validation/distance_to_equilibrium.png), [perturbation recovery](Results/theoretical_validation/perturbation_recovery.png), [certificate](Results/theoretical_validation/equilibrium_certificate.json).
-- Videos: [baseline](Videos/baseline.mp4), [discovery](Videos/discovery.mp4).
-
-Both videos were regenerated using the latest simulation and visualization code with the saved historical configuration: seed 598, obstacle gain 0.35, and the original obstacle layout (9,7,1.5), (11,13,2), (15,6,1.3). They use identical initial conditions and environment settings for a fair comparison. Final coverage is 24.1322% for baseline and 99.3158% for discovery. Initial coverage is approximately 13.57% because the robots sense their surroundings at time zero. The baseline stops exploring when its finite-range repulsive forces vanish and damping removes its remaining motion, whereas discovery continues exploring.
-
-Both H.264 MP4 videos use yuv420p, 960×960 resolution, 20 fps and 1,201 frames, with a duration of 60.05 seconds for the complete 60-second simulation. Playback is approximately real time; the extra frame includes both simulation endpoints. Thin, semi-transparent robot trajectory trails preserve each robot's color, with solid robot markers drawn above them. Obstacles, explored regions, coverage percentages and simulation timestamps remain visible. The videos have no audio and can be regenerated with `Code/render_videos.py` and FFmpeg.
-
-Install the pinned Python dependencies from `requirements.txt` and FFmpeg with `ffprobe` and the `libx264` encoder available on `PATH`. From the repository root, render a separate copy without changing the published videos:
+**Optional Robotarium runs and replay:**
 
 ```sh
-python Code/render_videos.py --output /tmp/mae598_video_check
-```
-
-The script loads the saved historical parameters and initial states, verifies both complete simulations against the saved CSVs, checks paired inputs, and validates the encoded MP4s. It uses 960×960, 20 fps, 1,201 frames, linewidth 1.1 and trail alpha 0.55. To deliberately replace the videos in `Videos/`, run `python Code/render_videos.py --overwrite`. Existing destinations require explicit overwrite permission; output under `Results/` is refused. Encoded bytes may vary with FFmpeg, fonts and platform, while simulation histories and video specifications are checked.
-
-## Robotarium Simulator Validation
-
-An additional validation runs both exploration controllers through the [official Robotarium Python simulator](https://github.com/robotarium/robotarium_python_simulator), version 2.1.0 at commit `2b1b6136a242c164e53081b794ebf10d904cbaae`. These are local unicycle simulations, not experiments on physical Robotarium robots. The original simulator and historical results remain unchanged.
-
-Robotarium provides an independent motion engine, an official velocity mapping, and barrier certificates. This implementation extends the original Python simulation to unicycle robot dynamics and evaluates controller performance under additional kinematic and safety constraints. The repository includes source code, paired experiments, plots, and simulation videos.
-
-### Installation and reproduction
-
-Activate the existing Python 3.11 environment, then install the optional dependencies. CVXOPT has a compatible Apple Silicon wheel, so SuiteSparse compilation is unnecessary on the tested setup. Git is needed to install the pinned upstream revision; FFmpeg with `libx264` is needed for videos.
-
-```sh
-source .venv/bin/activate
-python -m pip install --only-binary=cvxopt -r requirements-robotarium.txt
 python Code/robotarium_validation.py --short --output /tmp/mae598_robotarium_smoke_new
 python Code/robotarium_validation.py --output Results/robotarium_repeat/experiments
 python Code/robotarium_analysis.py --root Results/robotarium_repeat --trials --figures --videos Videos/robotarium_repeat
 python Code/robotarium_validation.py --verify Results/robotarium_repeat/experiments/open_n5_seed598 --verification-output /tmp/mae598_robotarium_replay_new.json
 ```
 
-Use new or empty destinations; existing run folders and videos are protected. These commands leave the committed evidence untouched. The tested Anaconda-based environment has a crashing `readline` extension when pip or pytest imports it. If affected, the process-local installation workaround below disables only that optional interactive module. No Python installation or system library was replaced.
+Robotarium's smoke pair is 3.3 s. Generate the full suite and auxiliary trials before its analysis command reads those files. Verification requires raw baseline/discovery records from the new run or local archive; the public aggregate alone is insufficient for pose/input replay. Existing run/video destinations are protected. See [detailed platform instructions](docs/Robotarium_Validation.md#7-reproduction-and-videos).
+
+## Testing and verification
 
 ```sh
-python - <<'PYTHON'
-import runpy, sys
-sys.modules['readline'] = None
-sys.argv = ['pip', 'install', '--only-binary=cvxopt', '-r', 'requirements-robotarium.txt']
-runpy.run_module('pip', run_name='__main__')
-PYTHON
-```
-
-### Controller adaptation and safety
-
-The 20 × 20 project workspace maps uniformly to a 1.8 × 1.8 m square inside the official arena, at 0.09 m per project unit. Obstacle geometry, grid spacing, sensing and interaction ranges use the same scale. The original body radius would become only 0.018 m, which is too small for Robotarium. The platform configuration therefore uses a conservative 0.095 m body radius and a seeded, more widely spaced initialization. This explicit adjustment prevents a claim of exact dynamic similarity with the historical runs.
-
-The original forces update a damped planar velocity reference. The official mapping converts a safe projected-point velocity to unicycle inputs through a point 0.03 m ahead of each robot. Planar references are capped at 0.08 m/s, wheel commands respect the native 0.2 m/s limit, and the official barrier QP handles robot separation and square boundaries. The original swept-disk geometry further scales actual wheel commands before body, wall or circle contact. Circle safety is checked separately; the inter-robot barrier alone does not handle the circular obstacles. A one-micrometre guard margin addresses numerical contact rounding, not hardware uncertainty. The common guard can pause the whole team, and small QP residuals can cause slight baseline drift. Logged barrier corrections count changes to nominal velocity; they are not collision or near-collision counts.
-
-Coverage and private maps use actual axle positions, ideal pose information and unoccluded sensing. Private exploration decisions remain local, while the barrier QP and common swept-motion guard are centralized safety layers. This is a kinematic adaptation, not an implementation of the original second-order dynamics on physical robots. The original convergence and stability proofs do not transfer automatically.
-
-### Executed comparisons
-
-The main suite uses 99 seconds at the native 0.033 s timestep (3,000 steps), matched initial poses and identical settings within every controller pair. It covers counts 3/5/8, five seeds for the five-robot open layout, and a paired circular-obstacle layout. Separate near-boundary/near-neighbor trials and a one-robot fixed-field trial examine safety and the connection to the theoretical model.
-
-For the five-robot open layout, seed 598:
-
-| Robotarium metric | Baseline | Discovery |
-| --- | --- | --- |
-| Initial coverage | 21.9531% | 21.9531% |
-| Final coverage at 99 s | 23.5781% | 99.2031% |
-| Total team travel | 0.1858 m | 19.4663 m |
-| Minimum swept center separation | 0.2793 m | 0.2759 m |
-
-Across five initialization seeds for the five-robot open layout, final coverage was 23.8969 ± 0.2861% for baseline and 98.9500 ± 0.5167% for discovery (mean ± sample standard deviation). In the circle-obstacle pair, coverage was 25.1335% and 98.0140%. Discovery improved coverage in all eight measured pairs; this is not a universal performance guarantee. Independent checks found no collisions or boundary violations in the 16 main runs. The circle guard reduced commands on 579 discovery steps.
-
-The [results table](Results/robotarium/experiments/all_results.csv) summarizes the evaluated cases. Detailed five-seed statistics are preserved in the local results backup. These values describe the platform configuration, not the historical 24.1322% / 99.3158% comparison above. The detailed verification record, including safety measurements, replay checks, and artifact specifications, is preserved in the local results backup. Wider starts can invoke the existing placement fallback: in the five-robot seed-598 case, two robots start outside the original small cluster and one initially has zero repulsive force. Baseline mainly makes a short deployment adjustment; discovery has an ongoing exploration objective. This is a matched comparison of those behaviors, not evidence of travel efficiency or superiority over other exploration algorithms.
-
-![Robotarium paired coverage over time](Results/robotarium/figures/coverage_vs_time.png)
-
-*Coverage measured from actual Robotarium poses in the paired five-robot open case.*
-
-Figures are in [Results/robotarium/figures](Results/robotarium/figures/). The [baseline video](Videos/robotarium/baseline.mp4) and [discovery video](Videos/robotarium/discovery.mp4) replay saved inputs through the native engine and check every pose against the records. Both are H.264 MP4, 960×640, 10 fps, 301 frames and 30.10 seconds, showing the complete 99-second simulation at approximately 3.3× playback. They use native robot patches, thin trails, coverage and simulation timestamps. These additional videos do not replace the original 960×960 videos.
-
-A separate fixed-field projected-point trial reduces the equilibrium error from 0.00361 to about 9.61e-10 project units over 19.8 seconds. Its reference energy decreases to floating-point precision. This is numerical support for a restricted connection to the continuous model, not a stability proof for the unicycle or discovery controller.
-
-The Robotarium work was implemented and documented with assistance from OpenAI Codex. Executed tests, saved numerical records and independent geometric checks were used to check the generated code and statements. The course report should retain this disclosure and identify the student's own analysis and verification.
-
-## Testing and Reproducibility
-
-```sh
-python -m pytest Code/ -q
 python -m unittest discover -s Code -p 'test_*.py' -v
+python -m pytest Code/ -q
 ```
 
-For the Anaconda `readline` issue described above, run the same tests through this process-local workaround:
+The verified recorded complete suite has **68 passing tests**, with 14 third-party Matplotlib/Pyparsing warnings in its saved pytest run. Its [test log](Results/theoretical_validation_multi_robot/test_results.txt) is a historical execution record; this documentation-only update did not rerun simulation-based tests. Source inspection confirms 68 test methods. Robotarium's 14 tests skip explicitly when its optional dependencies are absent. The original simulator was also previously checked with Robotarium/CVXOPT imports blocked.
+
+For the Anaconda issue, use the process-local test workaround:
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 MPLCONFIGDIR=/tmp/mae598_robotarium_mpl python - <<'PYTHON'
+PYTHONDONTWRITEBYTECODE=1 MPLCONFIGDIR=/tmp/mae598_robotarium_mpl python - <<'PY'
 import sys, pytest
 sys.modules['readline'] = None
 raise SystemExit(pytest.main(['Code/', '-q', '-p', 'no:cacheprovider']))
-PYTHON
+PY
 ```
 
-The original 48 tests passed before integration. Verification with Robotarium installed passed all 62 tests with 14 third-party Matplotlib/Pyparsing deprecation warnings. The 14 optional Robotarium tests skip when its dependencies are absent. The original simulator was also run with Robotarium and CVXOPT imports deliberately blocked.
+Tests cover force/energy gradients, collective Hessians, exact interval bounds, equilibrium certification, dissipation algebra, recovery, cap independence of the continuous ODE, private sensing, target selection, paired inputs, swept collisions, Robotarium mappings and the two initialization/metadata regressions.
 
-The interacting theoretical example adds six tests for interval bounds, the collective equilibrium and Hessian, fixed interaction neighborhoods, energy dissipation, recovery and independence from discrete motion caps. The complete suite now passes 68 tests with the same 14 third-party warnings when Robotarium is installed.
+Required historical regression fixtures are `Results/experiments/preservation.json` plus `parameters.json`, `coverage.csv` and `robot_positions.csv` under each of `Results/baseline/` and `Results/discovery/`. Historical verification restores older configuration aliases and resolves older output references against the canonical hierarchy. The manifests retain the hashes of their original executions. Later authorized comments, README edits and figures change some bytes; those historical hashes were not rewritten to conceal version differences. See [verification and provenance](docs/Research_and_Implementation_Verification.md).
 
-The original suite has 48 tests covering forces, private sensing, target selection, dynamics, collision validation, experiment fairness, historical regression, potential derivatives and the local theoretical example. Historical regression restores saved configurations and checks complete trajectories, velocities and coverage; it does not require controller source bytes to remain identical after comment or configuration-name updates.
+## Technical documentation
 
-Required saved fixtures are `Results/experiments/preservation.json` and `parameters.json`, `coverage.csv`, and `robot_positions.csv` under each of `Results/baseline/` and `Results/discovery/`. The preservation manifest includes older local file inventory entries, but the test checks only these six saved baseline/discovery files. The test loads this repository-relative manifest directly.
+| Document | Purpose |
+| --- | --- |
+| [Mathematical model development](docs/Mathematical_Model_Development.md) | Literature influences, preliminary-to-final decisions, implemented equations and discovery specialization. |
+| [General theoretical analysis](docs/General_Theoretical_Analysis.md) | Complete $N$-robot energy, invariant-set and local-stability proofs with assumptions and analytical sources. |
+| [Single-robot equilibrium verification](docs/Single_Robot_Equilibrium_Verification.md) | Earlier symmetric example, Hessian and neighborhood calculations, saved evidence and flat-field counterexample. |
+| [Simulation methodology](docs/Simulation_Methodology.md) | Configurations, initialization, sensing, safeguards, experiment matrix, metrics and safe historical replay. |
+| [Robotarium validation](docs/Robotarium_Validation.md) | Kinematic interface, scale/body changes, filtering, measured comparisons, raw-evidence availability and platform references. |
+| [Research and implementation verification](docs/Research_and_Implementation_Verification.md) | Equation-to-code mapping, mathematical checks, test records, provenance and public/archive boundaries. |
+| [Canonical two-robot derivation](Results/theoretical_validation_multi_robot/mathematical_derivation.md) | Exact rational bracket, full coupled Hessian, Lipschitz and invariant-neighborhood calculations, and numerical recovery. |
 
-With the selected canonical numerical artifacts retained, historical replay is available:
+## Limitations and future work
 
-```sh
-python Code/experiments.py --verify --output Results/experiments --verification-output Results/replay_check_repeat.json
-```
+Ideal pose information, noise-free unoccluded sensing and known bounds simplify the warehouse scenario. Occupancy lookahead exceeds exploration sensing. Private maps can lead to repeated team coverage, target switching, oscillation, stagnation or missed cells. Targets are not planned collision-free routes.
 
-Replay restores saved parameters, including older configuration-name aliases, and compares states, coverage, grids, discovery targets, private maps, safety events and summary metrics. The separate verification destination preserves the supplied records. Experiment tables, metrics and duplicate-run references use repository-relative output paths. The resolver also supports older absolute paths by locating matching canonical folders under the current experiment hierarchy. Keep that hierarchy intact when copying the repository.
+Hard finite-range cutoffs are nonsmooth. Finite regularization does not prove collision avoidance. The original global safeguard can stop unrelated robots or deadlock; Robotarium adds centralized QP filtering, wider starts, different body geometry, contact stalls and small solver drift. Continuous theoretical statements do not automatically apply to these hybrid implementations.
 
-## Repository Structure
+The local certificates do not establish arbitrary-team or global convergence, full discovery coverage or hardware safety. The seed sample is small, count/layout cases use one seed each and energy consumption was not measured. There were no physical hardware experiments.
 
-The published repository contains:
+Future work could examine occlusion and localization noise, sensing/gain sensitivity, map exchange, target commitment, broader maps/seeds, distributed safety and hardware validation. None is presented as an implemented result.
 
-```text
-MAE598-Multi-Robot-Exploration/
-├── .gitignore
-├── README.md
-├── requirements.txt
-├── requirements-robotarium.txt
-├── Code/
-│   ├── config.py
-│   ├── environment.py
-│   ├── controllers.py
-│   ├── robots.py
-│   ├── simulation.py
-│   ├── main.py
-│   ├── render_videos.py
-│   ├── robotarium_validation.py
-│   ├── robotarium_analysis.py
-│   ├── test_robotarium.py
-│   ├── visualization.py
-│   ├── validation.py
-│   ├── experiments.py
-│   ├── comparison.py
-│   ├── theoretical_analysis.py
-│   ├── multi_robot_theoretical_analysis.py
-│   ├── test_multi_robot_theory.py
-│   ├── test_baseline.py
-│   ├── test_discovery.py
-│   ├── test_experiments.py
-│   └── test_theory.py
-├── Results/
-│   ├── baseline/
-│   ├── discovery/
-│   ├── experiments/
-│   ├── theoretical_validation/
-│   ├── theoretical_validation_multi_robot/
-│   └── robotarium/
-└── Videos/
-    ├── baseline.mp4
-    ├── discovery.mp4
-    ├── theoretical_validation_multi_robot/
-    └── robotarium/
-```
+## Research references, attribution and AI disclosure
 
-Selected results retain presentation figures, configurations, summaries and the numerical artifacts needed by tests and historical replay. Repeated experiment plots, GIF copies and local working materials are excluded from the public repository.
+The controller combines research-inspired ideas with project-specific regularization, private-map target selection and derived certificates. External libraries retain their respective authorship and licenses.
 
-## Limitations
+| External software | Actual use and dependency relationship |
+| --- | --- |
+| [Robotarium Python Simulator](https://github.com/robotarium/robotarium_python_simulator) | Optional directly imported engine, single-integrator/unicycle mapping and barrier utilities; pinned version/revision specified above. |
+| [NumPy](https://numpy.org/) | Direct runtime dependency for arrays, seeded generators, vector operations and linear algebra. |
+| [SciPy](https://scipy.org/) | Direct runtime dependency: `solve_ivp`/DOP853, `quad` and `cumulative_trapezoid` for separate theoretical validation. |
+| [Matplotlib](https://matplotlib.org/) | Direct runtime dependency for figures, `FuncAnimation`, `PillowWriter` and `FFMpegWriter`. |
+| [Pandas](https://pandas.pydata.org/) | Direct runtime dependency for CSVs, data frames and grouped experimental summaries. |
+| [Pillow](https://python-pillow.org/) | Declared runtime dependency used indirectly through Matplotlib's GIF writer. |
+| [FFmpeg and FFprobe](https://ffmpeg.org/) | Separately installed command-line tools for MP4 encoding, stream inspection and full decoding. |
+| [CVXOPT](https://cvxopt.org/) | Optional declared package; project code sets solver options while Robotarium makes QP solver calls. |
+| [Python Standard Library](https://docs.python.org/3/library/) | Included modules for rational arithmetic, integer square roots, files, JSON, hashes, subprocesses, argument parsing and unittest. |
 
-Local nearest-target selection can oscillate, stagnate or revisit teammates' explored regions. The occupancy lookahead exceeds the exploration radius and must be justified for any hardware interpretation. Ideal sensing ignores occlusion; robots assume known bounds and poses. Sample density affects aggregate obstacle repulsion.
+Model and analytical references:
 
-The global synchronous collision safeguard may stop unrelated robots or deadlock, and instantaneous safety stops are exceptions to the acceleration cap. The complete simulator therefore combines local decisions with centralized geometric safety enforcement. Theoretical guarantees cover the restricted continuous baseline and the specific one- and two-robot local equilibria, not the full discovery controller. A small seed sample and idealized maps do not provide a hardware performance guarantee.
+1. A. Howard, M. J. Matarić and G. S. Sukhatme, “Mobile Sensor Network Deployment using Potential Fields: A Distributed, Scalable Solution to the Area Coverage Problem,” *Distributed Autonomous Robotic Systems 5*, 299–308, 2002. [DOI](https://doi.org/10.1007/978-4-431-65941-9_30).
+2. T.-M. Liu and D. M. Lyons, “Leveraging area bounds information for autonomous decentralized multi-robot exploration,” *Robotics and Autonomous Systems* 74, Part A, 66–78, 2015. [DOI](https://doi.org/10.1016/j.robot.2015.07.002).
+3. M. Schwager, D. Rus and J.-J. Slotine, “Unifying geometric, probabilistic, and potential field approaches to multi-robot deployment,” *The International Journal of Robotics Research* 30(3), 371–383, 2011. [DOI](https://doi.org/10.1177/0278364910383444).
+4. S. Brorson, *Numerically Solving Ordinary Differential Equations*, [Section 7.2: Symplectic Euler](https://math.libretexts.org/Bookshelves/Differential_Equations/Numerically_Solving_Ordinary_Differential_Equations_%28Brorson%29/07%3A_Symplectic_integrators/7.02%3A_Symplectic_Euler).
+5. R. Tedrake, *Underactuated Robotics*, [Lyapunov Analysis](https://underactuated.csail.mit.edu/lyapunov.html).
+6. J. P. LaSalle, “Some Extensions of Liapunov's Second Method,” *IRE Transactions on Circuit Theory* 7(4), 520–527, 1960. [DOI](https://doi.org/10.1109/TCT.1960.1086720).
+7. S. Boyd and L. Vandenberghe, *Convex Optimization*, Cambridge University Press, 2004. [Author-hosted book](https://stanford.edu/~boyd/cvxbook/).
+8. S. M. Rump, “Verification methods: Rigorous results using floating-point arithmetic,” *Acta Numerica* 19, 287–449, 2010. [DOI](https://doi.org/10.1017/S096249291000005X).
+9. N. J. Higham, [Eigenvalue Inequalities for Hermitian Matrices](https://nhigham.com/2021/03/09/eigenvalue-inequalities-for-hermitian-matrices/), March 9, 2021.
+10. SciPy Developers, [DOP853 reference](https://docs.scipy.org/doc/scipy-1.13.1/reference/generated/scipy.integrate.DOP853.html), corresponding to the pinned SciPy release.
+11. S. Wilson et al., “The Robotarium: Globally Impactful Opportunities, Challenges, and Lessons Learned in Remote-Access, Distributed Control of Multirobot Systems,” *IEEE Control Systems Magazine* 40(1), 26–44, 2020. [DOI](https://doi.org/10.1109/MCS.2019.2949973); [official project](https://www.robotarium.gatech.edu/).
+12. A. D. Ames, X. Xu, J. W. Grizzle and P. Tabuada, “Control Barrier Function Based Quadratic Programs for Safety Critical Systems,” *IEEE Transactions on Automatic Control* 62(8), 3861–3876, 2017. [DOI](https://doi.org/10.1109/TAC.2016.2638961).
+13. L. Wang, A. D. Ames and M. Egerstedt, “Safety Barrier Certificates for Collisions-Free Multirobot Systems,” *IEEE Transactions on Robotics* 33(3), 661–674, 2017. [DOI](https://doi.org/10.1109/TRO.2017.2659727).
 
-## External Software and Function Attribution
+Publisher/author links establish attribution; access to metadata does not imply unrestricted full-text access or redistribution permission. Local source-paper PDFs are not computational inputs and are not included as public attachments. The [technical documents](#technical-documentation) distinguish the source techniques from the project's calculations, and existing source attribution comments remain intact.
 
-The implementation uses the following external software. The runtime packages are listed in `requirements.txt`; the optional Robotarium packages are listed in `requirements-robotarium.txt`.
-
-| Software | Use in this project | Dependency relationship |
-| --- | --- | --- |
-| [Robotarium Python Simulator](https://github.com/robotarium/robotarium_python_simulator) | `Robotarium` simulation engine, `create_si_to_uni_mapping` transformations and `create_si_barrier_certificate_with_boundary` utilities. | Optional, directly imported for Robotarium validation; the pinned version and commit are documented above. |
-| [NumPy](https://numpy.org/) | Arrays, random initialization, vector calculations, norms and linear algebra, including `numpy.linalg.eigvalsh`. | Direct runtime dependency. |
-| [SciPy](https://scipy.org/) | `integrate.solve_ivp` with DOP853, `integrate.quad` and `integrate.cumulative_trapezoid` for continuous theoretical validation and energy calculations. | Direct runtime dependency. |
-| [Matplotlib](https://matplotlib.org/) | Scientific figures, `FuncAnimation`, `PillowWriter` and `FFMpegWriter` simulation animations. | Direct runtime dependency. |
-| [Pandas](https://pandas.pydata.org/) | Data frames, CSV input/output, experimental data processing and grouped statistical summaries. | Direct runtime dependency. |
-| [Pillow](https://python-pillow.org/) | GIF export through Matplotlib's `PillowWriter`. | Declared runtime dependency, used indirectly through Matplotlib rather than imported by project code. |
-| [FFmpeg and FFprobe](https://ffmpeg.org/) | H.264 MP4 encoding through `FFMpegWriter`; stream inspection and full video decoding through subprocess calls. | External command-line tools, installed separately from the Python packages. |
-| [CVXOPT](https://cvxopt.org/) | Quadratic-program optimization inside Robotarium's barrier utilities; this project directly configures `cvxopt.solvers.options`. | Optional, explicitly declared dependency; solver calls are made by Robotarium. |
-| [Python Standard Library](https://docs.python.org/3/library/) | Argument parsing, configuration data classes, rational arithmetic (`fractions.Fraction`), integer square roots, file handling, JSON, hashing, subprocesses and `unittest` utilities. | Included with Python; no separate package installation. |
-
-The project-specific controllers, simulation logic, coverage metrics, collision checks and theoretical verification routines were developed for this project with the AI assistance disclosed in the accompanying course report. Source comments distinguish external function calls and mathematical background from the project's regularized forces, private-map discovery rule and equilibrium calculations; they do not imply that code was copied from the research papers.
-
-External libraries and tools retain their respective licenses and authorship. Mathematical approaches are attributed in the existing References section and accompanying report, with additional numerical-method and stability sources identified beside the relevant routines. The project-specific safety checks and local certificates do not extend the external libraries' guarantees to the complete discovery simulator.
-
-## References
-
-1. A. Howard, M. J. Matarić and G. S. Sukhatme, “Mobile Sensor Network Deployment using Potential Fields: A Distributed, Scalable Solution to the Area Coverage Problem,” *Distributed Autonomous Robotic Systems 5*, 2002, pp. 299–308.
-2. T.-M. Liu and D. M. Lyons, “Leveraging area bounds information for autonomous decentralized multi-robot exploration,” *Robotics and Autonomous Systems*, vol. 74, 2015, pp. 66–78.
-3. M. Schwager, D. Rus and J.-J. Slotine, “Unifying geometric, probabilistic, and potential field approaches to multi-robot deployment,” *The International Journal of Robotics Research*, vol. 30, no. 3, 2011, pp. 371–383. DOI: 10.1177/0278364910383444.
-4. S. Wilson et al., “The Robotarium: Globally Impactful Opportunities, Challenges, and Lessons Learned in Remote-Access, Distributed Control of Multirobot Systems,” *IEEE Control Systems Magazine*, vol. 40, no. 1, 2020, pp. 26–44. [DOI: 10.1109/MCS.2019.2949973](https://doi.org/10.1109/MCS.2019.2949973). The [official website](https://www.robotarium.gatech.edu/) provides citation guidance; the pinned [Python source](https://github.com/robotarium/robotarium_python_simulator/tree/2b1b6136a242c164e53081b794ebf10d904cbaae) supplies the engine, mapping and barrier utilities.
-
-These sources motivate deployment, decentralized discovery and potential-field analysis. The normalized nearest-cell controller and the concrete equilibrium estimates are project-specific choices and derivations.
+**AI assistance disclosure:** ChatGPT and OpenAI Codex assisted with portions of simulation code, mathematical derivations, figure generation, report editing and identifying/formatting references. Generated material was reviewed, modified and tested, and mathematical derivations, numerical results and citations were checked, as disclosed in the final course report. This statement records actual assistance; disclosure alone does not establish course permission for every type of use.
