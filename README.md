@@ -32,45 +32,47 @@ In the saved five-robot Python comparison, baseline and discovery reach **24.132
 
 ## Mathematical model
 
-For position $x_i\in\mathbb R^2$, velocity $v_i$, virtual mass $m$ and damping $b$:
+The detailed derivations abbreviate the report's robot/obstacle radii and gains as $`R_r=R_{\mathrm{rr}}`$, $`R_o=R_{\mathrm{obs}}`$, $`k_r=k_{\mathrm{rr}}`$ and $`k_o=k_{\mathrm{obs}}`$. The report's eligible pool $`U_i(t)`$ is $`\mathcal A_i(t)`$ below. The [notation and equation map](docs/Research_and_Implementation_Verification.md#9-final-report-equation-traceability) defines the remaining equivalences.
+
+For position $`x_i\in\mathbb R^2`$, velocity $`v_i`$, virtual mass $`m`$ and damping $`b`$:
 
 ```math
 \dot x_i=v_i,\qquad m\dot v_i=F_i-bv_i.
 ```
 
-The project regularizes the literature-inspired repulsive force from a neighboring robot or sampled boundary point $p$:
+The project regularizes the literature-inspired repulsive force from a neighboring robot or sampled boundary point $`p`$:
 
 ```math
 f_k(x_i,p)=k\frac{x_i-p}{\lVert x_i-p\rVert^3+\epsilon},\qquad d_{ij}=\lVert x_i-x_j\rVert.
 ```
 
-Self-interaction is excluded. With fixed obstacle/wall sample set $\mathcal P$,
+Self-interaction is excluded. With fixed obstacle/wall sample set $`\mathcal P`$,
 
 ```math
 F_{\mathrm{rr},i}=\sum_{j\ne i,\ d_{ij}\le R_r}f_{k_r}(x_i,x_j),\qquad F_{\mathrm{obs},i}=\sum_{p\in\mathcal P,\ \lVert x_i-p\rVert\le R_o}f_{k_o}(x_i,p).
 ```
 
-Circle perimeters and walls are sampled at intervals of at most 0.5 unit. These are unweighted point sums; sampling density affects force strength. The baseline uses $F_{\mathrm{base},i}=F_{\mathrm{rr},i}+F_{\mathrm{obs},i}$.
+Circle perimeters and walls are sampled at intervals of at most 0.5 unit. These are unweighted point sums; sampling density affects force strength. The baseline uses $`F_{\mathrm{base},i}=F_{\mathrm{rr},i}+F_{\mathrm{obs},i}`$.
 
-For discovery, let $\mathcal A_i(t)$ contain cell centers privately known to be free, not privately explored and within discovery radius $R_d$. When this set is nonempty,
+For discovery, let $`\mathcal A_i(t)`$ contain cell centers privately known to be free, not privately explored and within discovery radius $`R_d`$. When this set is nonempty,
 
 ```math
-q_i^*=\operatorname*{arg\,min}_{q\in\mathcal A_i(t)}\lVert q-x_i\rVert,\qquad F_{\mathrm{target},i}=k_d\frac{q_i^*-x_i}{\max\left(\lVert q_i^*-x_i\rVert,\epsilon\right)}.
+q_i^{*}=\underset{q\in\mathcal A_i(t)}{\mathrm{arg\,min}}\lVert q-x_i\rVert,\qquad F_{\mathrm{target},i}=k_d\frac{q_i^{*}-x_i}{\max\left(\lVert q_i^{*}-x_i\rVert,\epsilon\right)}.
 ```
 
-The discovery controller uses $F_{\mathrm{disc},i}=F_{\mathrm{base},i}+F_{\mathrm{target},i}$. An empty candidate set gives zero attraction. Exact ties use grid row/column order; targets are selected again each step. This is the singleton, inverse-distance-weighted specialization of the project's initial weighted-sum family with constant scaling. It is not Liu and Lyons' full exploration force. Setting $k_d=0$ reproduces baseline motion.
+The discovery controller uses $`F_{\mathrm{disc},i}=F_{\mathrm{base},i}+F_{\mathrm{target},i}`$. An empty candidate set gives zero attraction. Exact ties use grid row/column order; targets are selected again each step. This is the singleton, inverse-distance-weighted specialization of the project's initial weighted-sum family with constant scaling. It is not Liu and Lyons' full exploration force. Setting $`k_d=0`$ reproduces baseline motion.
 
 <img src="Results/workspace_model.png" width="420" alt="20 by 20 workspace with seed-598 robot positions, circular obstacles, inter-robot distance d14 and sensing ranges">
 
-*The approved workspace diagram uses current default circles and seed 598. The double-headed indicator connects the centers of robots 1 and 4, with $d_{14}=\lVert x_1-x_4\rVert$. Exploration radius is 2.5, robot interaction radius is 4, obstacle interaction radius is 2 and discovery/occupancy radius is 5 units; the three circular ranges shown are centered on robot 1.*
+*The approved workspace diagram uses current default circles and seed 598. The double-headed indicator connects the centers of robots 1 and 4, with $`d_{14}=\lVert x_1-x_4\rVert`$. Exploration radius is 2.5, robot interaction radius is 4, obstacle interaction radius is 2 and discovery/occupancy radius is 5 units; the three circular ranges shown are centered on robot 1.*
 
-Let $G_f$ be the free grid-cell centers and $E(t)$ the union explored at recorded states. The main metrics are
+Let $`G_f`$ be the free grid-cell centers and $`E(t)`$ the union explored at recorded states. The main metrics are
 
 ```math
 C(t)=100\frac{|E(t)|}{|G_f|},\qquad \Delta C=C_D(T)-C_B(T),\qquad t_\alpha=\min\{t_k:C(t_k)\ge\alpha\},\qquad D=\sum_{i=1}^N\sum_{k=1}^K\lVert x_i(t_k)-x_i(t_{k-1})\rVert.
 ```
 
-Coverage is cumulative and includes sensing at time zero. Thresholds are 50%, 75% and 90%, sampled without interpolation; unreached thresholds are explicitly marked. Between-controller $\Delta C$ is in percentage points and differs from the CSV's within-run gain $C(T)-C(0)$. Safety measurements distinguish collisions, boundary violations and safety interventions. See [complete model development and source distinctions](docs/Mathematical_Model_Development.md).
+Coverage is cumulative and includes sensing at time zero. Thresholds are 50%, 75% and 90%, sampled without interpolation; unreached thresholds are explicitly marked. Between-controller $`\Delta C`$ is in percentage points and differs from the CSV's within-run gain $`C(T)-C(0)`$. Safety measurements distinguish collisions, boundary violations and safety interventions. See [complete model development and source distinctions](docs/Mathematical_Model_Development.md).
 
 ## Model assumptions and parameters
 
@@ -86,7 +88,7 @@ Robots are disks in a bounded 2D workspace with static circular obstacles. They 
 | Discovery gain | 1.2 | Same |
 | Mass / damping | 1 / 1.5 | Same |
 | Speed / acceleration cap | 1.5 / 3 | Same |
-| Regularizer / maximum boundary sample spacing | $10^{-6}$ / 0.5 unit | Same |
+| Regularizer / maximum boundary sample spacing | $`10^{-6}`$ / 0.5 unit | Same |
 | Duration / timestep | 60 / 0.05 s | Same |
 | Seed | **600** | **598**, except other seed trials |
 | Circles `(x,y,r)` | (9,7,1.5), (11,13,1.5), (15,5,1.5) | (9,7,1.5), (11,13,2), (15,6,1.3) |
@@ -97,31 +99,35 @@ The small bodies, local ranges, finite timestep and positive damping provide a m
 
 ## Theoretical analysis
 
-For the conservative continuous baseline, define the exact compatible radial potential
+For the damped continuous baseline with conservative potential forces, define the exact compatible radial potential
 
 ```math
-\phi_{k,R}(r)=\begin{cases}k\displaystyle\int_r^R\frac{s}{s^3+\epsilon}\,ds,&0\le r<R,\\0,&r\ge R.\end{cases}
+\phi_{k,R}(r)=k\int_r^R\frac{s}{s^3+\epsilon}\,ds,\qquad 0\le r\lt R.
+```
+
+```math
+\phi_{k,R}(r)=0,\qquad r\ge R.
 ```
 
 Count each unordered robot pair once:
 
 ```math
-U(X)=\sum_{i<j}\phi_{k_r,R_r}(\lVert x_i-x_j\rVert)+\sum_i\sum_{p\in\mathcal P}\phi_{k_o,R_o}(\lVert x_i-p\rVert),\qquad E=U+\frac m2\lVert V\rVert^2.
+U(X)=\sum_{i\lt j}\phi_{k_r,R_r}(\lVert x_i-x_j\rVert)+\sum_i\sum_{p\in\mathcal P}\phi_{k_o,R_o}(\lVert x_i-p\rVert),\qquad E=U+\frac m2\lVert V\rVert^2.
 ```
 
-On a smooth collision-free region with fixed active interaction sets, the unchanged baseline force is $-\nabla U$. The energy identity is
+On a smooth collision-free region with fixed active interaction sets, the unchanged baseline force is $`-\nabla U`$. The energy identity is
 
 ```math
 \dot E=-b\lVert V\rVert^2=-b\sum_i\lVert v_i\rVert^2\le0.
 ```
 
-**Property 1:** on a nonempty compact positively invariant subset of that smooth domain, LaSalle gives approach to the equilibrium set. This result is general in $N$, but its invariant-domain assumptions must be established for the trajectory in question.
+**Property 1:** on a nonempty compact positively invariant subset of that smooth domain, LaSalle gives approach to the equilibrium set. This result is general in $`N`$, but its invariant-domain assumptions must be established for the trajectory in question.
 
-**Property 2:** if $\nabla U(X^*)=0$ and the Hessian is positive definite at the equilibrium, a sufficiently small smooth collision-free ball has bounds $\alpha I\preceq\nabla^2U\preceq\beta I$. Relative energy $W=U-U(X^*)+m\lVert V\rVert^2/2$ gives a compact invariant sublevel for $0<c<\alpha\rho^2/2$. Strong convexity isolates the equilibrium, and LaSalle establishes local asymptotic stability. The [complete general proofs](docs/General_Theoretical_Analysis.md) include the Taylor estimates, first-exit argument and zero-dissipation invariant set.
+**Property 2:** if $`\nabla U(X^{*})=0`$ and the Hessian is positive definite at the equilibrium, a sufficiently small smooth collision-free ball has bounds $`\alpha I\preceq\nabla^2U\preceq\beta I`$. Relative energy $`W=U-U(X^{*})+m\lVert V\rVert^2/2`$ gives a compact invariant sublevel for $`0\lt c\lt \alpha\rho^2/2`$. Strong convexity isolates the equilibrium, and LaSalle establishes local asymptotic stability. The [complete general proofs](docs/General_Theoretical_Analysis.md) include the Taylor estimates, first-exit argument and zero-dissipation invariant set.
 
-The [earlier one-robot verification](docs/Single_Robot_Equilibrium_Verification.md) uses a 3 × 3 square, gain 0.35 and equilibrium (1.5,1.5). Its Hessian is approximately $0.8005295I$; bounds $0.36I\preceq H\preceq1.47I$ on radius 0.01 support an invariant sublevel of $1.2\times10^{-5}$. [The certificate](Results/theoretical_validation/equilibrium_certificate.json) and [saved summary](Results/theoretical_validation/summary.json) preserve that separate result. Its local research-note provenance field remains historical; the new public document supplies the exposition.
+The [earlier one-robot verification](docs/Single_Robot_Equilibrium_Verification.md) uses a 3 × 3 square, gain 0.35 and equilibrium (1.5,1.5). Its Hessian is approximately $`0.8005295I`$; bounds $`0.36I\preceq H\preceq1.47I`$ on radius 0.01 support an invariant sublevel of $`1.2\times10^{-5}`$. [The certificate](Results/theoretical_validation/equilibrium_certificate.json) and [saved summary](Results/theoretical_validation/summary.json) preserve that separate result. Its local research-note provenance field remains historical; the new public document supplies the exposition.
 
-The final interacting example uses two robots in a **3 × 2 workspace**, gain 0.35 and equilibrium near $(a^*,1)$, $(3-a^*,1)$. Rational bisection brackets $a^*$ between approximately 0.7701250686740875 and 0.7701250686759949; exact fractional endpoints and opposite endpoint force signs are in the certificate.
+The final interacting example uses two robots in a **3 × 2 workspace**, gain 0.35 and equilibrium near $`(a^{*},1)`$, $`(3-a^{*},1)`$. Rational bisection brackets $`a^{*}`$ between approximately 0.7701250686740875 and 0.7701250686759949; exact fractional endpoints and opposite endpoint force signs are in the certificate.
 
 | Interacting certificate quantity | Value |
 | --- | --- |
@@ -129,9 +135,9 @@ The final interacting example uses two robots in a **3 × 2 workspace**, gain 0.
 | Positive collective eigenvalues, approximately | 0.850314, 1.792552, 2.136265, 4.364453 |
 | Hessian Lipschitz bound | 276 |
 | Collective position-ball radius | 0.001 |
-| Hessian bounds on that ball | $0.574I\preceq H\preceq4.641I$ |
-| Invariant energy sublevel / position-boundary lower bound | $1.435\times10^{-7}$ / $2.87\times10^{-7}$ |
-| Initial energy upper bound | $6.87227\times10^{-8}<c$ |
+| Hessian bounds on that ball | $`0.574I\preceq H\preceq4.641I`$ |
+| Invariant energy sublevel / position-boundary lower bound | $`1.435\times10^{-7}`$ / $`2.87\times10^{-7}`$ |
+| Initial energy upper bound | $`6.87227\times10^{-8}\lt c`$ |
 
 The construction includes robot-pair coupling and verifies collision clearances and fixed interactions throughout the ball. The [canonical two-robot derivation](Results/theoretical_validation_multi_robot/mathematical_derivation.md), [equilibrium certificate](Results/theoretical_validation_multi_robot/equilibrium_certificate.json), [parameters](Results/theoretical_validation_multi_robot/parameters.json), [history](Results/theoretical_validation_multi_robot/fixed_field_history.csv) and [checks](Results/theoretical_validation_multi_robot/summary.json) provide the full calculations and supporting evidence. No competing two-robot proof document is introduced.
 
@@ -147,7 +153,7 @@ DOP853 perturbation trajectories support the analysis; they are not mathematical
 
 Original category tables contain 11 pair entries, or 22 rows, because overlapping configurations refer to the same canonical runs. Robotarium also counts the primary open case once despite overlap between size and seed studies. Neither design is a full factorial study.
 
-Each controller pair receives identical physical parameters and initial states. Original five-seed trials use the historical original layout; Robotarium five-seed trials use the open layout. Sample standard deviations use $n-1$. Detailed methods are in [simulation methodology](docs/Simulation_Methodology.md) and [Robotarium validation](docs/Robotarium_Validation.md).
+Each controller pair receives identical physical parameters and initial states. Original five-seed trials use the historical original layout; Robotarium five-seed trials use the open layout. Sample standard deviations use $`n-1`$. Detailed methods are in [simulation methodology](docs/Simulation_Methodology.md) and [Robotarium validation](docs/Robotarium_Validation.md).
 
 Robotarium 2.1.0 is pinned at `2b1b6136a242c164e53081b794ebf10d904cbaae`. It maps the 20 × 20 workspace to 1.8 × 1.8 m at 0.09 m/unit, enlarges body radius to 0.095 m and uses wider seeded starts. Planar references are capped at 0.08 m/s, mapped through a point 0.03 m ahead of the axle and constrained by native wheel limits. The official QP handles projected pair/boundary safety; the additional common swept guard handles body/wall/circle contact. These accommodations preclude exact geometric or dynamic similarity to the original simulator. They are local simulations, not hardware experiments.
 
@@ -198,10 +204,10 @@ The [Robotarium aggregate](Results/robotarium/experiments/all_results.csv) recor
 
 | Separate continuous validation | Earlier one robot | Final interacting two robots |
 | --- | ---: | ---: |
-| Initial collective position error (units) | 0.0036055513 | $1.71464282\times10^{-4}$ |
-| Final error at 20 s (units) | $1.82394849\times10^{-9}$ | $7.65361637\times10^{-11}$ |
-| Initial relative mechanical energy | $5.82844603\times10^{-6}$ | $3.86319723\times10^{-8}$ |
-| Maximum numerical energy-balance residual | $1.60668890\times10^{-10}$ | $1.21043750\times10^{-12}$ |
+| Initial collective position error (units) | 0.0036055513 | $`1.71464282\times10^{-4}`$ |
+| Final error at 20 s (units) | $`1.82394849\times10^{-9}`$ | $`7.65361637\times10^{-11}`$ |
+| Initial relative mechanical energy | $`5.82844603\times10^{-6}`$ | $`3.86319723\times10^{-8}`$ |
+| Maximum numerical energy-balance residual | $`1.60668890\times10^{-10}`$ | $`1.21043750\times10^{-12}`$ |
 
 Both trajectories remain within their certified neighborhoods at saved samples and recover toward equilibrium. Final energies are at cancellation-roundoff scale; error need not decrease monotonically. The analytical invariant sets, rather than sampling alone, supply the continuous-model guarantee.
 
@@ -213,7 +219,7 @@ Both trajectories remain within their certified neighborhoods at saved samples a
 
 <img src="Results/theoretical_validation_multi_robot/perturbation_recovery.png" width="420" alt="Approved three-panel interacting two-robot perturbation recovery figure">
 
-*The certified two-robot geometry and nonsymmetric local recovery paths. Local axes explicitly display $10^{-4}$ units; the data are not enlarged or altered. This approved recovery PNG is 600 DPI.*
+*The certified two-robot geometry and nonsymmetric local recovery paths. Local axes explicitly display $`10^{-4}`$ units; the data are not enlarged or altered. This approved recovery PNG is 600 DPI.*
 
 Additional figures, with their intended interpretation:
 
@@ -332,7 +338,7 @@ ffmpeg -hide_banner -encoders
 
 These are system tools rather than Python dependencies. Restricted cache environments can use `MPLCONFIGDIR=/tmp/mae_matplotlib XDG_CACHE_HOME=/tmp/mae_cache` on Unix-like systems.
 
-The tested Anaconda installation has an incompatible `readline` extension that can crash pip or pytest. The process-local workaround disables that optional interactive import without changing simulation code or replacing system libraries:
+An earlier Anaconda-based project environment had an incompatible `readline` extension that crashed pip or pytest. The completed fresh-environment audit did not need this workaround; it remains available if that environment issue occurs. The process-local workaround disables that optional interactive import without changing simulation code or replacing system libraries:
 
 ```sh
 python - <<'PY'
@@ -347,7 +353,7 @@ Unittest is built into Python. To use the optional pytest runner, install it sep
 
 ## Running and reproducing the project
 
-Choose a new or empty destination for every generated run. The commands below avoid protected historical destinations. Their options and paths were checked against the current source; long simulations and rendering were not rerun during this documentation-only update.
+Choose a new or empty destination for every generated run. The commands below avoid protected historical destinations. The completed fresh-clone audit of commit `3b7f24abca42f9c08c15a215022f3d00950db853` executed the historical full suite, both theoretical workflows, all Robotarium comparisons and media generation. Current-default CLI smoke runs were also executed; the full current-default commands below are usage examples rather than a claim that those different configurations were retested. This later correction changes documentation only; it does not claim a future documentation commit was already tested.
 
 **Original simulator, current defaults:**
 
@@ -405,7 +411,9 @@ python -m unittest discover -s Code -p 'test_*.py' -v
 python -m pytest Code/ -q
 ```
 
-The verified recorded complete suite has **68 passing tests**, with 14 third-party Matplotlib/Pyparsing warnings in its saved pytest run. Its [test log](Results/theoretical_validation_multi_robot/test_results.txt) is a historical execution record; this documentation-only update did not rerun simulation-based tests. Source inspection confirms 68 test methods. Robotarium's 14 tests skip explicitly when its optional dependencies are absent. The original simulator was also previously checked with Robotarium/CVXOPT imports blocked.
+Fresh-installation and reproduction testing of approved commit `3b7f24abca42f9c08c15a215022f3d00950db853` used separate new Python 3.11.7 environments on an existing macOS ARM64 installation. Both dependency installations and `pip check` passed. The core-only suite passed **54 tests**, with **14 optional Robotarium skips**. With Robotarium installed, the complete suite passed **68 tests, zero failures, zero skips and 14 third-party warnings**. All 18 historical Python runs, both mathematical workflows and all 16 Robotarium runs reproduced; both mathematical certificates matched exactly. All compared Robotarium aggregate numerical fields matched, and fresh primary-pair replay had zero maximum pose error. All 40 generated PNGs decoded and all five regenerated MP4s passed full decoding. No project fixes were needed, and all 524 snapshotted original files remained unchanged.
+
+The [saved test log](Results/theoretical_validation_multi_robot/test_results.txt) remains an unchanged historical record. The [verification document](docs/Research_and_Implementation_Verification.md#4-tests-and-recorded-execution) records the newer audit and its limits: this was a fresh-environment test, not a fresh OS, and other operating systems/Python versions were not tested. Exact manually improved figure layouts and nonpublic historical Robotarium raw-state replay remain separate limitations.
 
 For the Anaconda issue, use the process-local test workaround:
 
@@ -421,12 +429,14 @@ Tests cover force/energy gradients, collective Hessians, exact interval bounds, 
 
 Required historical regression fixtures are `Results/experiments/preservation.json` plus `parameters.json`, `coverage.csv` and `robot_positions.csv` under each of `Results/baseline/` and `Results/discovery/`. Historical verification restores older configuration aliases and resolves older output references against the canonical hierarchy. The manifests retain the hashes of their original executions. Later authorized comments, README edits and figures change some bytes; those historical hashes were not rewritten to conceal version differences. See [verification and provenance](docs/Research_and_Implementation_Verification.md).
 
+The [final-report equation traceability table](docs/Research_and_Implementation_Verification.md#9-final-report-equation-traceability) maps equations (1)–(36) to the detailed derivations, sources and implementation checks.
+
 ## Technical documentation
 
 | Document | Purpose |
 | --- | --- |
 | [Mathematical model development](docs/Mathematical_Model_Development.md) | Literature influences, preliminary-to-final decisions, implemented equations and discovery specialization. |
-| [General theoretical analysis](docs/General_Theoretical_Analysis.md) | Complete $N$-robot energy, invariant-set and local-stability proofs with assumptions and analytical sources. |
+| [General theoretical analysis](docs/General_Theoretical_Analysis.md) | Complete $`N`$-robot energy, invariant-set and local-stability proofs with assumptions and analytical sources. |
 | [Single-robot equilibrium verification](docs/Single_Robot_Equilibrium_Verification.md) | Earlier symmetric example, Hessian and neighborhood calculations, saved evidence and flat-field counterexample. |
 | [Simulation methodology](docs/Simulation_Methodology.md) | Configurations, initialization, sensing, safeguards, experiment matrix, metrics and safe historical replay. |
 | [Robotarium validation](docs/Robotarium_Validation.md) | Kinematic interface, scale/body changes, filtering, measured comparisons, raw-evidence availability and platform references. |
@@ -445,7 +455,7 @@ Future work could examine occlusion and localization noise, sensing/gain sensiti
 
 ## Research references, attribution and AI disclosure
 
-The controller combines research-inspired ideas with project-specific regularization, private-map target selection and derived certificates. External libraries retain their respective authorship and licenses.
+The controller combines research-inspired ideas with project-specific regularization, private-map target selection and derived certificates. External libraries retain their respective authorship and licenses. The software links in the table below are additional authoritative resources, separate from the report's numbered bibliography.
 
 | External software | Actual use and dependency relationship |
 | --- | --- |
@@ -459,22 +469,25 @@ The controller combines research-inspired ideas with project-specific regulariza
 | [CVXOPT](https://cvxopt.org/) | Optional declared package; project code sets solver options while Robotarium makes QP solver calls. |
 | [Python Standard Library](https://docs.python.org/3/library/) | Included modules for rational arithmetic, integer square roots, files, JSON, hashes, subprocesses, argument parsing and unittest. |
 
-Model and analytical references:
+Final-report references (same numbering as the report):
 
-1. A. Howard, M. J. Matarić and G. S. Sukhatme, “Mobile Sensor Network Deployment using Potential Fields: A Distributed, Scalable Solution to the Area Coverage Problem,” *Distributed Autonomous Robotic Systems 5*, 299–308, 2002. [DOI](https://doi.org/10.1007/978-4-431-65941-9_30).
-2. T.-M. Liu and D. M. Lyons, “Leveraging area bounds information for autonomous decentralized multi-robot exploration,” *Robotics and Autonomous Systems* 74, Part A, 66–78, 2015. [DOI](https://doi.org/10.1016/j.robot.2015.07.002).
-3. M. Schwager, D. Rus and J.-J. Slotine, “Unifying geometric, probabilistic, and potential field approaches to multi-robot deployment,” *The International Journal of Robotics Research* 30(3), 371–383, 2011. [DOI](https://doi.org/10.1177/0278364910383444).
-4. S. Brorson, *Numerically Solving Ordinary Differential Equations*, [Section 7.2: Symplectic Euler](https://math.libretexts.org/Bookshelves/Differential_Equations/Numerically_Solving_Ordinary_Differential_Equations_%28Brorson%29/07%3A_Symplectic_integrators/7.02%3A_Symplectic_Euler).
-5. R. Tedrake, *Underactuated Robotics*, [Lyapunov Analysis](https://underactuated.csail.mit.edu/lyapunov.html).
-6. J. P. LaSalle, “Some Extensions of Liapunov's Second Method,” *IRE Transactions on Circuit Theory* 7(4), 520–527, 1960. [DOI](https://doi.org/10.1109/TCT.1960.1086720).
-7. S. Boyd and L. Vandenberghe, *Convex Optimization*, Cambridge University Press, 2004. [Author-hosted book](https://stanford.edu/~boyd/cvxbook/).
-8. S. M. Rump, “Verification methods: Rigorous results using floating-point arithmetic,” *Acta Numerica* 19, 287–449, 2010. [DOI](https://doi.org/10.1017/S096249291000005X).
-9. N. J. Higham, [Eigenvalue Inequalities for Hermitian Matrices](https://nhigham.com/2021/03/09/eigenvalue-inequalities-for-hermitian-matrices/), March 9, 2021.
-10. SciPy Developers, [DOP853 reference](https://docs.scipy.org/doc/scipy-1.13.1/reference/generated/scipy.integrate.DOP853.html), corresponding to the pinned SciPy release.
-11. S. Wilson et al., “The Robotarium: Globally Impactful Opportunities, Challenges, and Lessons Learned in Remote-Access, Distributed Control of Multirobot Systems,” *IEEE Control Systems Magazine* 40(1), 26–44, 2020. [DOI](https://doi.org/10.1109/MCS.2019.2949973); [official project](https://www.robotarium.gatech.edu/).
-12. A. D. Ames, X. Xu, J. W. Grizzle and P. Tabuada, “Control Barrier Function Based Quadratic Programs for Safety Critical Systems,” *IEEE Transactions on Automatic Control* 62(8), 3861–3876, 2017. [DOI](https://doi.org/10.1109/TAC.2016.2638961).
-13. L. Wang, A. D. Ames and M. Egerstedt, “Safety Barrier Certificates for Collisions-Free Multirobot Systems,” *IEEE Transactions on Robotics* 33(3), 661–674, 2017. [DOI](https://doi.org/10.1109/TRO.2017.2659727).
+1. <a id="ref-1"></a> A. Howard, M. J. Matarić and G. S. Sukhatme, “Mobile Sensor Network Deployment using Potential Fields: A Distributed, Scalable Solution to the Area Coverage Problem,” *Distributed Autonomous Robotic Systems 5*, 299–308, 2002. [DOI](https://doi.org/10.1007/978-4-431-65941-9_30).
+2. <a id="ref-2"></a> M. Schwager, D. Rus and J.-J. Slotine, “Unifying geometric, probabilistic, and potential field approaches to multi-robot deployment,” *The International Journal of Robotics Research* 30(3), 371–383, 2011. [DOI](https://doi.org/10.1177/0278364910383444).
+3. <a id="ref-3"></a> T.-M. Liu and D. M. Lyons, “Leveraging area bounds information for autonomous decentralized multi-robot exploration,” *Robotics and Autonomous Systems* 74, Part A, 66–78, 2015. [DOI](https://doi.org/10.1016/j.robot.2015.07.002).
+4. <a id="ref-4"></a> S. Brorson, *Numerically Solving Ordinary Differential Equations*, [Section 7.2: Symplectic Euler](https://math.libretexts.org/Bookshelves/Differential_Equations/Numerically_Solving_Ordinary_Differential_Equations_%28Brorson%29/07%3A_Symplectic_integrators/7.02%3A_Symplectic_Euler).
+5. <a id="ref-5"></a> R. Tedrake, *Underactuated Robotics*, [Lyapunov Analysis](https://underactuated.csail.mit.edu/lyapunov.html).
+6. <a id="ref-6"></a> J. P. LaSalle, “Some Extensions of Liapunov's Second Method,” *IRE Transactions on Circuit Theory* 7(4), 520–527, 1960. [DOI](https://doi.org/10.1109/TCT.1960.1086720).
+7. <a id="ref-7"></a> S. Boyd and L. Vandenberghe, *Convex Optimization*, Cambridge University Press, 2004. [Author-hosted book](https://stanford.edu/~boyd/cvxbook/).
+8. <a id="ref-8"></a> S. M. Rump, “Verification methods: Rigorous results using floating-point arithmetic,” *Acta Numerica* 19, 287–449, 2010. [DOI](https://doi.org/10.1017/S096249291000005X).
+9. <a id="ref-9"></a> N. J. Higham, [Eigenvalue Inequalities for Hermitian Matrices](https://nhigham.com/2021/03/09/eigenvalue-inequalities-for-hermitian-matrices/), March 9, 2021.
+10. <a id="ref-10"></a> SciPy Developers, [DOP853 reference](https://docs.scipy.org/doc/scipy-1.13.1/reference/generated/scipy.integrate.DOP853.html), corresponding to the pinned SciPy release.
+11. <a id="ref-11"></a> S. Wilson et al., “The Robotarium: Globally Impactful Opportunities, Challenges, and Lessons Learned in Remote-Access, Distributed Control of Multirobot Systems,” *IEEE Control Systems Magazine* 40(1), 26–44, 2020. [DOI](https://doi.org/10.1109/MCS.2019.2949973); [official project](https://www.robotarium.gatech.edu/).
+12. <a id="ref-12"></a> Robotarium, *Robotarium Python Simulator*, version 2.1.0, [official source](https://github.com/robotarium/robotarium_python_simulator); [pinned revision](https://github.com/robotarium/robotarium_python_simulator/tree/2b1b6136a242c164e53081b794ebf10d904cbaae).
+13. <a id="ref-13"></a> A. D. Ames, X. Xu, J. W. Grizzle and P. Tabuada, “Control Barrier Function Based Quadratic Programs for Safety Critical Systems,” *IEEE Transactions on Automatic Control* 62(8), 3861–3876, 2017. [DOI](https://doi.org/10.1109/TAC.2016.2638961).
+14. <a id="ref-14"></a> L. Wang, A. D. Ames and M. Egerstedt, “Safety Barrier Certificates for Collisions-Free Multirobot Systems,” *IEEE Transactions on Robotics* 33(3), 661–674, 2017. [DOI](https://doi.org/10.1109/TRO.2017.2659727).
+15. <a id="ref-15"></a> OpenAI, *ChatGPT*, 2026, generative AI tool. [Official website](https://chatgpt.com/).
+16. <a id="ref-16"></a> OpenAI, *Codex*, 2026, AI coding tool. [Official documentation](https://developers.openai.com/learn/codex).
 
 Publisher/author links establish attribution; access to metadata does not imply unrestricted full-text access or redistribution permission. Local source-paper PDFs are not computational inputs and are not included as public attachments. The [technical documents](#technical-documentation) distinguish the source techniques from the project's calculations, and existing source attribution comments remain intact.
 
-**AI assistance disclosure:** ChatGPT and OpenAI Codex assisted with portions of simulation code, mathematical derivations, figure generation, report editing and identifying/formatting references. Generated material was reviewed, modified and tested, and mathematical derivations, numerical results and citations were checked, as disclosed in the final course report. This statement records actual assistance; disclosure alone does not establish course permission for every type of use.
+**AI assistance disclosure:** ChatGPT and OpenAI Codex assisted with generating parts of the simulation code, mathematical derivations, computational verification, figure generation, report editing, repository documentation, identifying and formatting references, and reproducibility testing. Fresh-installation and reproduction testing was conducted against approved commit `3b7f24abca42f9c08c15a215022f3d00950db853` to check the published code and numerical results. See [ChatGPT [15]](#ref-15) and [Codex [16]](#ref-16). Generated material was reviewed, modified and tested, and mathematical derivations, numerical results and citations were checked, as disclosed in the final course report. This statement includes repository and reproduction work completed after the report's earlier disclosure. It records actual assistance; disclosure alone does not establish course permission for every type of use.

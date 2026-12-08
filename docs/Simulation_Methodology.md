@@ -14,7 +14,7 @@ The project has three distinct validation settings: the original capped Python e
 | Discovery radius / gain | 5 / 1.2 | Same |
 | Mass / damping | 1 / 1.5 | Same |
 | Speed / acceleration caps | 1.5 / 3 | Same |
-| Regularizer; maximum boundary sample spacing | $10^{-6}$; 0.5 unit | Same |
+| Regularizer; maximum boundary sample spacing | $`10^{-6}`$; 0.5 unit | Same |
 | Timestep; horizon | 0.05 s; 60 s | Same |
 | Configuration seed | 600 | 598, except specified seed trials |
 | Circular obstacles `(x,y,r)` | (9,7,1.5), (11,13,1.5), (15,5,1.5) | (9,7,1.5), (11,13,2), (15,6,1.3) |
@@ -62,7 +62,7 @@ Threshold times are first sampled times at or above 50%, 75% and 90%, without in
 
 Team travel sums consecutive center displacements over all robots. Collision checks use closest approach throughout each linear update interval; pair endpoint checks alone would miss crossings. The logs distinguish collisions from safety interventions.
 
-The CSV's `coverage_gain_pp` is the within-run change $C(T)-C(0)$. Between-controller improvement is $C_D(T)-C_B(T)$. Compute differences from unrounded values, then round for display. Five-seed standard deviations use denominator $n-1$.
+The CSV's `coverage_gain_pp` is the within-run change $`C(T)-C(0)`$. Between-controller improvement is $`C_D(T)-C_B(T)`$. Compute differences from unrounded values, then round for display. Five-seed standard deviations use denominator $`n-1`$.
 
 | Five-seed measure | Baseline | Discovery |
 | --- | ---: | ---: |
@@ -119,7 +119,7 @@ python Code/render_videos.py --output Videos/historical_repeat
 
 It restores historical parameters and starts, checks the complete saved trajectories and coverage, renders H.264 MP4s, probes the streams and decodes the files. It refuses existing MP4 destinations without its explicit `--overwrite` option and refuses output under `Results/`. That overwrite option is unnecessary for reproduction into new destinations.
 
-These interfaces were inspected during documentation preparation. Long simulation and rendering commands were not rerun for this documentation-only update; they are reproduction instructions rather than a claim of a new execution audit.
+These interfaces were exercised during fresh-installation reproduction of commit `3b7f24abca42f9c08c15a215022f3d00950db853`: all 18 historical Python runs passed replay verification, including maps, states, metrics and sample statistics. Separate core and Robotarium environments were used. The audit regenerated valid figures/videos into fresh destinations; no protected historical outputs changed. This later Markdown correction does not rerun those simulations or relabel their tested commit.
 
 ## 6. Theoretical and Robotarium validation are separate
 
@@ -135,4 +135,4 @@ Do not run `Code/workspace_model.py` merely to inspect the model: its entry poin
 
 Historical manifests retain the hashes of the versions recorded when those checks were executed. Later authorized comments, README edits and presentation-only figures can change bytes without changing numerical evidence. They should not be retroactively relabeled as the earlier versions. The [verification document](Research_and_Implementation_Verification.md) records this distinction.
 
-Research foundations and software attribution are in the [model document](Mathematical_Model_Development.md#references-and-attribution) and [README](../README.md#research-references-attribution-and-ai-disclosure). ChatGPT and OpenAI Codex assistance with code, derivations, figures, editing and references is disclosed in the final report; numerical evidence and mathematical assumptions remain explicit.
+Research foundations and software attribution are in the [model document](Mathematical_Model_Development.md#references-and-attribution) and [README](../README.md#research-references-attribution-and-ai-disclosure). ChatGPT and OpenAI Codex assisted with generating parts of the simulation code, mathematical derivations, computational verification, figure generation, report editing, repository documentation, identifying and formatting references, and reproducibility testing. Fresh-installation and reproduction testing was conducted against approved commit `3b7f24abca42f9c08c15a215022f3d00950db853` to check the published code and numerical results. See [ChatGPT [15]](../README.md#ref-15) and [Codex [16]](../README.md#ref-16).

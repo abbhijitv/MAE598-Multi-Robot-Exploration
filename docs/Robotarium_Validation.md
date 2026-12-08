@@ -12,13 +12,13 @@ The upstream software is called as a dependency rather than vendored into the pr
 
 ## 2. Coordinates, geometry and information
 
-Map a project position $x$ to metres by
+Map a project position $`x`$ to metres by
 
-$$
+```math
 p=0.09(x-[10,10]^T).
-$$
+```
 
-The 20 × 20 workspace becomes $[-0.9,0.9]^2$, inside the native 3.2 × 2.0 m arena. Grid, obstacle, sensing and interaction lengths use this scale.
+The 20 × 20 workspace becomes $`[-0.9,0.9]^2`$, inside the native 3.2 × 2.0 m arena. Grid, obstacle, sensing and interaction lengths use this scale.
 
 | Quantity | Platform setting |
 | --- | --- |
@@ -30,7 +30,7 @@ The 20 × 20 workspace becomes $[-0.9,0.9]^2$, inside the native 3.2 × 2.0 m ar
 | Forward projection / projected pair safety radius | 0.03 / 0.25 m |
 | Planar reference cap | 0.08 m/s |
 | Wheel linear-speed cap / wheelbase | 0.2 m/s / 0.11 m |
-| Swept body margin | $10^{-6}$ m |
+| Swept body margin | $`10^{-6}`$ m |
 | Virtual mass / damping | 1 / 1.5 |
 | Robot / obstacle gain; discovery gain | 2 / 0.35; 1.2 |
 | Horizon / native timestep | 99 / 0.033 s |
@@ -45,24 +45,24 @@ Open cases contain no circles. The obstacle case scales the historical circles (
 
 The nominal forces update a damped, capped virtual planar reference velocity. After scaling to metres per second and limiting its magnitude, the reference is filtered through the official barrier utility.
 
-Robotarium advances axle pose $p_i,\theta_i$ with
+Robotarium advances axle pose $`p_i,\theta_i`$ with
 
-$$
+```math
 \dot p_i=v_{u,i}\begin{bmatrix}\cos\theta_i\\\sin\theta_i\end{bmatrix},
 \qquad \dot\theta_i=\omega_i.
-$$
+```
 
-The official mapping controls a point a distance $d=0.03$ m ahead of the axle:
+The official mapping controls a point a distance $`d=0.03`$ m ahead of the axle:
 
-$$
+```math
 q_i=p_i+d\begin{bmatrix}\cos\theta_i\\\sin\theta_i\end{bmatrix},
 \quad
 v_{u,i}=[\cos\theta_i,\sin\theta_i]u_i,
 \quad
 \omega_i=\frac1d[-\sin\theta_i,\cos\theta_i]u_i.
-$$
+```
 
-These relations give $\dot q_i=u_i$ in continuous unicycle kinematics, not $\dot p_i=u_i$. The native Euler step does not give exact discrete second-order equivalence.
+These relations give $`\dot q_i=u_i`$ in continuous unicycle kinematics, not $`\dot p_i=u_i`$. The native Euler step does not give exact discrete second-order equivalence.
 
 Wheel-speed scaling and a common swept-motion fraction can further reduce both commands. The filtered reference is fed back into the virtual velocity state to avoid accumulating an unrealizable velocity. Damping therefore acts on an internal reference, not measured physical momentum. Main exploration forces are evaluated at axle positions; the separate fixed-field trial uses projected positions.
 
@@ -72,7 +72,7 @@ The centralized barrier QP filters projected-point pair separation and square bo
 
 The official pair/boundary barrier does not enforce circular-obstacle clearance. The project's additional swept-disk guard checks predicted axle motion, scales wheel commands by a common factor and uses a one-micrometre margin to avoid floating-point penetration at contact. Independent swept checks evaluate actual saved pair and circle motion and body-wall clearances. Native diagnostics also check the realized run.
 
-A logged barrier-intervention step means a planar reference component changed by more than $10^{-7}$ m/s. It does not mean a collision occurred, that a QP constraint was active or that the robot was in immediate danger. Small solver residuals can produce baseline drift. Wheel-limit and swept-guard events are separate quantities.
+A logged barrier-intervention step means a planar reference component changed by more than $`10^{-7}`$ m/s. It does not mean a collision occurred, that a QP constraint was active or that the robot was in immediate danger. Small solver residuals can produce baseline drift. Wheel-limit and swept-guard events are separate quantities.
 
 The team guard is centralized and can pause unrelated robots. The main experiments do not validate physical staging, sensor uncertainty, hardware tracking or continuous-time safety between native Euler intervals. Direct-start mode skips upstream drive-on initialization.
 
@@ -97,7 +97,7 @@ The five-robot open seed-598 case is counted once, not once per category. Every 
 | Open | 5 | 7 | 24.0938 | 98.7812 |
 | Obstacles | 5 | 598 | 25.1335 | 98.0140 |
 
-For the five-robot open seed-598 pair, both start at 21.953125% coverage. Team travel is 0.1858087366 m for baseline and 19.4663230 m for discovery (see the CSV for full precision). Across the five five-robot open seeds, coverage is 23.896875 ± 0.286112% versus 98.950000 ± 0.516736%, and mean travel is 0.143519 versus 19.276946 m. SD uses $n-1$; coverage SD is in percentage points.
+For the five-robot open seed-598 pair, both start at 21.953125% coverage. Team travel is 0.1858087366 m for baseline and 19.4663230 m for discovery (see the CSV for full precision). Across the five five-robot open seeds, coverage is 23.896875 ± 0.286112% versus 98.950000 ± 0.516736%, and mean travel is 0.143519 versus 19.276946 m. SD uses $`n-1`$; coverage SD is in percentage points.
 
 All 16 aggregate records show zero robot/obstacle collision intervals and no boundary violation. Barrier changes occur in all 16 runs, totaling **32,084 steps**; obstacle discovery invokes the swept guard on **579 steps**. Zero recorded collisions are a result of the combined nominal controllers and safety layers, not a guarantee supplied by nominal repulsion alone. The minimum recorded swept pair separation over these runs is about 0.236579 m. The smallest reported circle clearance is a numerical margin, not a hardware tolerance.
 
@@ -109,7 +109,7 @@ Available figures: [coverage histories](../Results/robotarium/figures/coverage_v
 
 The original study also ran deliberate near-wall/near-neighbor stress starts and a one-robot projected-point fixed-field trial. The stress starts were physically collision-free but outside the conservative barrier admissibility targets; they test recovery rather than forward invariance from an admissible state.
 
-The fixed-field trial uses the earlier 3 × 3 equilibrium, scale 0.5 m/unit, 0.1 m body radius, 19.8 s and 600 native steps. Projected error falls from 0.0036055513 to $9.6091792113\times10^{-10}$ project units. Its energy-like diagnostic is potential at the projected position plus the kinetic expression of the internal reference, not physical unicycle mechanical energy. The native step and feedback prevent transferring the continuous energy proof.
+The fixed-field trial uses the earlier 3 × 3 equilibrium, scale 0.5 m/unit, 0.1 m body radius, 19.8 s and 600 native steps. Projected error falls from 0.0036055513 to $`9.6091792113\times10^{-10}`$ project units. Its energy-like diagnostic is potential at the projected position plus the kinetic expression of the internal reference, not physical unicycle mechanical energy. The native step and feedback prevent transferring the continuous energy proof.
 
 Detailed historical states, inputs, maps, installation/provenance records, five-seed summaries, auxiliary trials and verification JSONs are retained in a local Robotarium backup. That backup was inspected during documentation preparation; its numerical aggregate matches the public CSV after excluding path metadata, and its fixed-field summary supports the value above. It is not part of a fresh clone, so no public links to absent raw files are supplied here.
 
@@ -127,9 +127,9 @@ python Code/robotarium_analysis.py --root Results/robotarium_repeat --trials --f
 python Code/robotarium_validation.py --verify Results/robotarium_repeat/experiments/open_n5_seed598 --verification-output /tmp/mae598_robotarium_replay_new.json
 ```
 
-The short pair is 3.3 s and is not the full comparison. Generate the full suite and auxiliary trials before the analysis command reads those outputs. The figure operation reads saved states; videos replay saved inputs through the native engine. Verification recomputes controller decisions and compares poses/inputs within $10^{-10}$, coverage exactly and maps/targets exactly, allowing matching target NaNs. Existing destinations are protected as specified by each entry point. Use new paths; do not restore or overwrite the historical folders merely to run these commands.
+The short pair is 3.3 s and is not the full comparison. Generate the full suite and auxiliary trials before the analysis command reads those outputs. The figure operation reads saved states; videos replay saved inputs through the native engine. Verification recomputes controller decisions and compares poses/inputs within $`10^{-10}`$, coverage exactly and maps/targets exactly, allowing matching target NaNs. Existing destinations are protected as specified by each entry point. Use new paths; do not restore or overwrite the historical folders merely to run these commands.
 
-The commands were checked against the current interfaces, not re-executed as a new experiment for this documentation update. [The README](../README.md#installation-and-environment-setup) records the tested Anaconda `readline` workaround and dependency setup.
+The completed fresh-environment audit of commit `3b7f24abca42f9c08c15a215022f3d00950db853` executed all 16 main runs and auxiliary trials, generated figures/videos and replayed the fresh primary pair. Every compared aggregate numerical field matched the public historical CSV; fresh pose/input replay passed with zero maximum pose error. This was fresh simulation reproduction, not replay of nonpublic historical raw states. [The README](../README.md#installation-and-environment-setup) records the tested Anaconda `readline` workaround and dependency setup.
 
 Published [baseline](../Videos/robotarium/baseline.mp4) and [discovery](../Videos/robotarium/discovery.mp4) MP4s replay the five-robot open pair: H.264/yuv420p, 960 × 640, 10 fps, 301 frames and 30.10 s, representing all 99 simulated seconds at approximately 3.3× playback. These are distinct from the original 960 × 960 historical videos. File specifications and full decoding were checked during documentation preparation; this does not assert browser playback or hardware execution. Encoded bytes can vary with FFmpeg and fonts.
 
@@ -142,4 +142,4 @@ Published [baseline](../Videos/robotarium/baseline.mp4) and [discovery](../Video
 
 These sources identify external software and barrier methods; they do not prove the full adapted switching system. Further limitations include ideal sensing/localization, no occlusion, a small seed sample, contact stalls, numerical QP drift and no physical experiments. See [general proof scope](General_Theoretical_Analysis.md#5-why-this-does-not-prove-discovery-convergence).
 
-ChatGPT and OpenAI Codex assisted with code, mathematical derivations, figure generation, report editing and references. The final report discloses this assistance and records review and testing. This description does not infer course authorization merely from disclosure.
+ChatGPT and OpenAI Codex assisted with generating parts of the simulation code, mathematical derivations, computational verification, figure generation, report editing, repository documentation, identifying and formatting references, and reproducibility testing. Fresh-installation and reproduction testing was conducted against approved commit `3b7f24abca42f9c08c15a215022f3d00950db853` to check the published code and numerical results. See [ChatGPT [15]](../README.md#ref-15) and [Codex [16]](../README.md#ref-16). The final report records the earlier assistance, review and testing; this disclosure also includes subsequent repository and reproducibility work. This description does not infer course authorization merely from disclosure.
